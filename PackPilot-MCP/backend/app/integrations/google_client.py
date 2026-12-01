@@ -265,12 +265,14 @@ def create_event(user_id: int, approval: dict) -> dict:
 
 
 def gmail_authorization_url(state: str) -> str:
+    _cipher()
     flow = _oauth_flow(GMAIL_SCOPES, state, _gmail_redirect_uri())
     url, _ = flow.authorization_url(access_type="offline", prompt="consent")
     return url
 
 
 def exchange_gmail_code(user_id: int, code: str, state: str) -> None:
+    _cipher()
     flow = _oauth_flow(GMAIL_SCOPES, state, _gmail_redirect_uri())
     try:
         flow.fetch_token(code=code)
@@ -299,16 +301,30 @@ def _load_gmail_credentials(user_id: int) -> Optional[Credentials]:
 
 def _gmail_api(user_id: int):
     credentials = _load_gmail_credentials(user_id)
-    if credentials is None: raise GoogleGmailNotConnectedError("Connect a Gmail account first.")
+    if credentials is None:
+        raise GoogleGmailNotConnectedError("Connect a Gmail account first.")
     if not credentials.valid:
-        if not credentials.refresh_token: raise GoogleGmailNotConnectedError("Gmail authorization has expired; reconnect Gmail.")
-        credentials.refresh(Request())
+        if not credentials.refresh_token:
+            raise GoogleGmailNotConnectedError("Gmail authorization has expired; reconnect Gmail.")
+        try:
+            credentials.refresh(Request())
+        except (GoogleAuthError, RequestException, httplib2.HttpLib2Error) as error:
+            raise GoogleGmailNotConnectedError("Gmail authorization has expired; reconnect Gmail.") from error
         auth_service.save_gmail_credentials(user_id, _cipher().encrypt(credentials.to_json().encode()))
-    return build("gmail", "v1", credentials=credentials, cache_discovery=False)
+    try:
+        return build("gmail", "v1", credentials=credentials, cache_discovery=False)
+    except (GoogleAuthError, GoogleCalendarCredentialsError, HttpError) as error:
+        raise GoogleGmailApiError("Could not initialize the Gmail API.") from error
 
 
 def gmail_status(user_id: int) -> dict:
-    return {"status": "connected" if auth_service.has_gmail_credentials(user_id) else "not_connected", "configured": is_configured(), "scopes": GMAIL_SCOPES}
+    configured = is_configured()
+    connected = configured and auth_service.has_gmail_credentials(user_id)
+    return {
+        "status": "connected" if connected else "not_connected",
+        "configured": configured,
+        "scopes": GMAIL_SCOPES,
+    }
 
 
 def list_gmail_messages(user_id: int) -> list[dict]:

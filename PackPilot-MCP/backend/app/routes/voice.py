@@ -181,12 +181,28 @@ def refund_voice_summary(
     return {"script": script, **audio}
 
 
+class BriefingRequest(BaseModel):
+    destination: Optional[str] = Field(default=None, max_length=200)
+    departure_date: Optional[str] = Field(default=None, max_length=64)
+    hotel: Any = None
+    flight: Any = None
+    readiness_score: int = Field(default=0, ge=0, le=100)
+    reminders: list[str] = Field(default_factory=list)
+    calendar_events: list[Any] = Field(default_factory=list)
+    pending_tasks: list[Any] = Field(default_factory=list)
+    email_summary: Optional[str] = Field(default=None, max_length=2000)
+
+
 @router.post("/briefing")
-def generate_briefing(data: dict):
-    destination = data.get("destination")
-    departure_date = data.get("departure_date")
-    hotel = data.get("hotel")
-    flight = data.get("flight")
+def generate_briefing(
+    data: BriefingRequest,
+    user: dict = Depends(get_current_user),
+):
+    del user
+    destination = data.destination
+    departure_date = data.departure_date
+    hotel = data.hotel
+    flight = data.flight
 
     missing = []
     if not destination:
@@ -201,15 +217,15 @@ def generate_briefing(data: dict):
     result = create_voice_briefing(
         destination=destination or "Unknown",
         departure_date=departure_date or "Not specified",
-        readiness_score=data.get("readiness_score", 0),
-        reminders=data.get("reminders", []),
+        readiness_score=data.readiness_score,
+        reminders=data.reminders,
     )
     result.update({
         "flight": flight,
         "hotel": hotel,
         "missing_information": missing,
-        "calendar_events": data.get("calendar_events", []),
-        "pending_tasks": data.get("pending_tasks", []),
-        "email_summary": data.get("email_summary"),
+        "calendar_events": data.calendar_events,
+        "pending_tasks": data.pending_tasks,
+        "email_summary": data.email_summary,
     })
     return result

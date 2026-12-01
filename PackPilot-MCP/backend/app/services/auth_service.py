@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import secrets
 import sqlite3
@@ -15,6 +16,7 @@ from argon2.exceptions import VerificationError, VerifyMismatchError
 _PASSWORD_HASHER = PasswordHasher(type=Type.ID)
 _DUMMY_PASSWORD_HASH = _PASSWORD_HASHER.hash(secrets.token_urlsafe(32))
 _INITIALIZATION_LOCK = threading.Lock()
+_INITIALIZED_DB_PATHS: set[str] = set()
 SESSION_COOKIE_NAME = os.getenv("PACKPILOT_SESSION_COOKIE_NAME", "packpilot_session")
 SESSION_TTL_SECONDS = int(os.getenv("PACKPILOT_SESSION_TTL_SECONDS", "604800"))
 if not 300 <= SESSION_TTL_SECONDS <= 2_592_000:
@@ -36,109 +38,133 @@ def _now() -> datetime:
 
 def _connect() -> sqlite3.Connection:
     path = _database_path()
+    path_key = str(path.resolve())
+    existed_before = path.exists()
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(str(path), timeout=30)
-    os.chmod(path, 0o600)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA busy_timeout = 30000")
-    with _INITIALIZATION_LOCK:
-        connection.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                full_name TEXT NOT NULL,
-                email TEXT NOT NULL COLLATE NOCASE UNIQUE,
-                password_hash TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL,
-                is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
-            );
-            CREATE TABLE IF NOT EXISTS user_sessions (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                session_id_hash TEXT NOT NULL UNIQUE,
-                created_at TEXT NOT NULL,
-                expires_at TEXT NOT NULL,
-                is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
-            );
-            CREATE INDEX IF NOT EXISTS user_sessions_user_id_idx
-                ON user_sessions(user_id);
-            CREATE INDEX IF NOT EXISTS user_sessions_expiry_idx
-                ON user_sessions(is_active, expires_at);
-            CREATE TABLE IF NOT EXISTS user_trips (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                trip_name TEXT NOT NULL,
-                origin TEXT NOT NULL,
-                destination TEXT NOT NULL,
-                departure_date TEXT NOT NULL,
-                return_date TEXT,
-                trip_status TEXT NOT NULL DEFAULT 'planned',
-                purpose TEXT,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS user_trips_user_departure_idx
-                ON user_trips(user_id, departure_date);
-            CREATE TABLE IF NOT EXISTS auth_login_limits (
-                bucket_hash TEXT PRIMARY KEY,
-                attempts INTEGER NOT NULL,
-                window_started_at REAL NOT NULL,
-                blocked_until REAL NOT NULL DEFAULT 0
-            );
-            CREATE TABLE IF NOT EXISTS calendar_oauth_states (
-                state_hash TEXT PRIMARY KEY,
-                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                created_at TEXT NOT NULL,
-                expires_at TEXT NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS calendar_oauth_states_expiry_idx
-                ON calendar_oauth_states(expires_at);
-            CREATE TABLE IF NOT EXISTS google_calendar_credentials (
-                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-                encrypted_credentials BLOB NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS google_gmail_credentials (
-                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-                encrypted_credentials BLOB NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS calendar_event_approvals (
-                id TEXT PRIMARY KEY,
-                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                title TEXT NOT NULL,
-                description TEXT NOT NULL DEFAULT '',
-                start_time TEXT NOT NULL,
-                end_time TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'pending',
-                google_event_id TEXT,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS calendar_event_approvals_user_status_idx
-                ON calendar_event_approvals(user_id, status, created_at);
-            CREATE TABLE IF NOT EXISTS refund_claims (
-                id TEXT PRIMARY KEY,
-                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                airline TEXT NOT NULL,
-                flight_number TEXT NOT NULL,
-                booking_reference TEXT,
-                origin TEXT,
-                destination TEXT,
-                departure_date TEXT,
-                disruption_type TEXT NOT NULL,
-                delay_minutes INTEGER NOT NULL DEFAULT 0,
-                claim_status TEXT NOT NULL DEFAULT 'eligible',
-                notes TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS refund_claims_user_idx
-                ON refund_claims(user_id, updated_at);
-            """
-        )
+    if not existed_before or path_key not in _INITIALIZED_DB_PATHS:
+        with _INITIALIZATION_LOCK:
+            if not existed_before or path_key not in _INITIALIZED_DB_PATHS:
+                connection.executescript(
+                    """
+                    CREATE TABLE IF NOT EXISTS users (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        full_name TEXT NOT NULL,
+                        email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                        password_hash TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
+                    );
+                    CREATE TABLE IF NOT EXISTS user_sessions (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        session_id_hash TEXT NOT NULL UNIQUE,
+                        created_at TEXT NOT NULL,
+                        expires_at TEXT NOT NULL,
+                        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
+                    );
+                    CREATE INDEX IF NOT EXISTS user_sessions_user_id_idx
+                        ON user_sessions(user_id);
+                    CREATE INDEX IF NOT EXISTS user_sessions_expiry_idx
+                        ON user_sessions(is_active, expires_at);
+                    CREATE TABLE IF NOT EXISTS user_trips (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        trip_name TEXT NOT NULL,
+                        origin TEXT NOT NULL,
+                        destination TEXT NOT NULL,
+                        departure_date TEXT NOT NULL,
+                        return_date TEXT,
+                        trip_status TEXT NOT NULL DEFAULT 'planned',
+                        purpose TEXT,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS user_trips_user_departure_idx
+                        ON user_trips(user_id, departure_date);
+                    CREATE TABLE IF NOT EXISTS auth_login_limits (
+                        bucket_hash TEXT PRIMARY KEY,
+                        attempts INTEGER NOT NULL,
+                        window_started_at REAL NOT NULL,
+                        blocked_until REAL NOT NULL DEFAULT 0
+                    );
+                    CREATE TABLE IF NOT EXISTS calendar_oauth_states (
+                        state_hash TEXT PRIMARY KEY,
+                        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        created_at TEXT NOT NULL,
+                        expires_at TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS calendar_oauth_states_expiry_idx
+                        ON calendar_oauth_states(expires_at);
+                    CREATE TABLE IF NOT EXISTS google_calendar_credentials (
+                        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                        encrypted_credentials BLOB NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE TABLE IF NOT EXISTS google_gmail_credentials (
+                        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                        encrypted_credentials BLOB NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE TABLE IF NOT EXISTS calendar_event_approvals (
+                        id TEXT PRIMARY KEY,
+                        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        title TEXT NOT NULL,
+                        description TEXT NOT NULL DEFAULT '',
+                        start_time TEXT NOT NULL,
+                        end_time TEXT NOT NULL,
+                        status TEXT NOT NULL DEFAULT 'pending',
+                        google_event_id TEXT,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS calendar_event_approvals_user_status_idx
+                        ON calendar_event_approvals(user_id, status, created_at);
+                    CREATE TABLE IF NOT EXISTS refund_claims (
+                        id TEXT PRIMARY KEY,
+                        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        airline TEXT NOT NULL,
+                        flight_number TEXT NOT NULL,
+                        booking_reference TEXT,
+                        origin TEXT,
+                        destination TEXT,
+                        departure_date TEXT,
+                        disruption_type TEXT NOT NULL,
+                        delay_minutes INTEGER NOT NULL DEFAULT 0,
+                        claim_status TEXT NOT NULL DEFAULT 'eligible',
+                        notes TEXT NOT NULL DEFAULT '',
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS refund_claims_user_idx
+                        ON refund_claims(user_id, updated_at);
+                    CREATE TABLE IF NOT EXISTS user_readiness_state (
+                        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                        packing_list_generated INTEGER NOT NULL DEFAULT 0,
+                        weather_checked INTEGER NOT NULL DEFAULT 0,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE TABLE IF NOT EXISTS user_audits (
+                        id TEXT PRIMARY KEY,
+                        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        event_name TEXT NOT NULL,
+                        payload_json TEXT NOT NULL,
+                        requires_review INTEGER NOT NULL DEFAULT 0,
+                        created_at TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS user_audits_user_created_idx
+                        ON user_audits(user_id, created_at);
+                    """
+                )
+                _INITIALIZED_DB_PATHS.add(path_key)
     return connection
 
 
@@ -774,6 +800,235 @@ def update_refund_claim(
         ).fetchone()
         connection.commit()
         return dict(updated) if updated else None
+    finally:
+        connection.close()
+
+
+def update_user_profile(user_id: int, full_name: str) -> Optional[dict]:
+    connection = _connect()
+    try:
+        connection.execute(
+            "UPDATE users SET full_name = ?, updated_at = ? WHERE id = ? AND is_active = 1",
+            (full_name, _now().isoformat(), user_id),
+        )
+        row = connection.execute(
+            "SELECT id, full_name, email, created_at FROM users WHERE id = ? AND is_active = 1",
+            (user_id,),
+        ).fetchone()
+        connection.commit()
+        return _public_user(row) if row else None
+    finally:
+        connection.close()
+
+
+def get_user_readiness_state(user_id: int) -> dict:
+    connection = _connect()
+    try:
+        row = connection.execute(
+            "SELECT packing_list_generated, weather_checked FROM user_readiness_state WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+        if row is None:
+            return {"packing_list_generated": False, "weather_checked": False}
+        return {
+            "packing_list_generated": bool(row["packing_list_generated"]),
+            "weather_checked": bool(row["weather_checked"]),
+        }
+    finally:
+        connection.close()
+
+
+def mark_packing_list_generated(user_id: int) -> None:
+    now = _now().isoformat()
+    connection = _connect()
+    try:
+        connection.execute(
+            """
+            INSERT INTO user_readiness_state(user_id, packing_list_generated, weather_checked, updated_at)
+            VALUES (?, 1, 0, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                packing_list_generated = 1,
+                updated_at = excluded.updated_at
+            """,
+            (user_id, now),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def mark_weather_checked(user_id: int) -> None:
+    now = _now().isoformat()
+    connection = _connect()
+    try:
+        connection.execute(
+            """
+            INSERT INTO user_readiness_state(user_id, packing_list_generated, weather_checked, updated_at)
+            VALUES (?, 0, 1, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                weather_checked = 1,
+                updated_at = excluded.updated_at
+            """,
+            (user_id, now),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def create_audit(user_id: int, audit: dict) -> dict:
+    connection = _connect()
+    try:
+        connection.execute(
+            """
+            INSERT INTO user_audits(id, user_id, event_name, payload_json, requires_review, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                audit["id"],
+                user_id,
+                audit["event_name"],
+                json.dumps(audit),
+                1 if audit.get("requires_review") else 0,
+                audit["created_at"],
+            ),
+        )
+        connection.commit()
+        return audit
+    finally:
+        connection.close()
+
+
+def list_audits(user_id: int) -> list[dict]:
+    connection = _connect()
+    try:
+        rows = connection.execute(
+            """
+            SELECT payload_json FROM user_audits
+            WHERE user_id = ?
+            ORDER BY created_at DESC, id DESC
+            """,
+            (user_id,),
+        ).fetchall()
+        return [json.loads(row["payload_json"]) for row in rows]
+    finally:
+        connection.close()
+
+
+def get_audit_summary(user_id: int) -> dict:
+    connection = _connect()
+    try:
+        row = connection.execute(
+            """
+            SELECT
+                COUNT(*) AS total,
+                COALESCE(SUM(requires_review), 0) AS collisions
+            FROM user_audits
+            WHERE user_id = ?
+            """,
+            (user_id,),
+        ).fetchone()
+        total = int(row["total"])
+        collisions = int(row["collisions"])
+        return {
+            "total": total,
+            "collisions": collisions,
+            "clear_checks": total - collisions,
+        }
+    finally:
+        connection.close()
+
+
+def get_workspace_admin_stats(user_id: int) -> dict:
+    connection = _connect()
+    try:
+        total_users = connection.execute(
+            "SELECT COUNT(*) FROM users WHERE is_active = 1"
+        ).fetchone()[0]
+        total_trips = connection.execute(
+            "SELECT COUNT(*) FROM user_trips WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()[0]
+        cal_connected = connection.execute(
+            "SELECT COUNT(*) FROM google_calendar_credentials WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()[0]
+        gmail_connected = connection.execute(
+            "SELECT COUNT(*) FROM google_gmail_credentials WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()[0]
+        pending_approvals = connection.execute(
+            "SELECT COUNT(*) FROM calendar_event_approvals WHERE user_id = ? AND status IN ('pending', 'processing')",
+            (user_id,),
+        ).fetchone()[0]
+        return {
+            "total_users": int(total_users),
+            "total_trips": int(total_trips),
+            "active_automations": int(cal_connected + gmail_connected),
+            "pending_approvals": int(pending_approvals),
+        }
+    finally:
+        connection.close()
+
+
+def list_workspace_activity(user_id: int, limit: int = 25) -> list[dict]:
+    connection = _connect()
+    try:
+        activities: list[dict] = []
+        trips = connection.execute(
+            "SELECT id, trip_name, origin, destination, departure_date, created_at FROM user_trips WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+            (user_id, limit),
+        ).fetchall()
+        for row in trips:
+            activities.append({
+                "type": "trip",
+                "id": row["id"],
+                "title": row["trip_name"],
+                "detail": f"{row['origin']} -> {row['destination']} ({row['departure_date']})",
+                "timestamp": row["created_at"],
+            })
+
+        approvals = connection.execute(
+            "SELECT id, title, status, updated_at FROM calendar_event_approvals WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?",
+            (user_id, limit),
+        ).fetchall()
+        for row in approvals:
+            activities.append({
+                "type": "calendar_approval",
+                "id": row["id"],
+                "title": row["title"],
+                "detail": f"Status: {row['status']}",
+                "timestamp": row["updated_at"],
+            })
+
+        audits = connection.execute(
+            "SELECT id, event_name, requires_review, created_at FROM user_audits WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+            (user_id, limit),
+        ).fetchall()
+        for row in audits:
+            activities.append({
+                "type": "audit",
+                "id": row["id"],
+                "title": row["event_name"],
+                "detail": "Collision detected" if row["requires_review"] else "Buffer clear",
+                "timestamp": row["created_at"],
+            })
+
+        claims = connection.execute(
+            "SELECT id, airline, flight_number, claim_status, updated_at FROM refund_claims WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?",
+            (user_id, limit),
+        ).fetchall()
+        for row in claims:
+            activities.append({
+                "type": "refund_claim",
+                "id": row["id"],
+                "title": f"{row['airline']} {row['flight_number']}",
+                "detail": f"Claim status: {row['claim_status']}",
+                "timestamp": row["updated_at"],
+            })
+
+        activities.sort(key=lambda item: item.get("timestamp") or "", reverse=True)
+        return activities[:limit]
     finally:
         connection.close()
 

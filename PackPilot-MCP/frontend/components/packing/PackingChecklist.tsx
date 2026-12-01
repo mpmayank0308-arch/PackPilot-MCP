@@ -67,6 +67,29 @@ export default function PackingChecklist() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const storageKey = useMemo(() => {
+    if (!packingData) return "";
+    return `packpilot_packing_${packingData.destination.toLowerCase()}_${departureDate || "nodate"}_${packingData.purpose.toLowerCase()}`;
+  }, [packingData, departureDate]);
+
+  function restoreChecked(data: PackingListData, depDate: string): Set<number> {
+    try {
+      const key = `packpilot_packing_${data.destination.toLowerCase()}_${depDate || "nodate"}_${data.purpose.toLowerCase()}`;
+      const raw = window.localStorage.getItem(key);
+      if (!raw) return new Set();
+      const saved = new Set(JSON.parse(raw) as string[]);
+      const restored = new Set<number>();
+      data.packing_list.forEach((item, index) => {
+        if (saved.has(`${item.category}:${item.item}`)) {
+          restored.add(index);
+        }
+      });
+      return restored;
+    } catch {
+      return new Set();
+    }
+  }
+
   const categories = useMemo(
     () => [...new Set(packingData?.packing_list.map((item) => item.category) ?? [])],
     [packingData],
@@ -106,7 +129,7 @@ export default function PackingChecklist() {
           if (active) setTripNotice(`Weather unavailable: ${getErrorMessage(reason, "forecast unavailable")}. Basic essentials are shown.`);
         }
         const generated = await apiPost<PackingResponse>("/packing/generate", {destination: city, departure_date: start, return_date: hotel?.check_out || null, purpose: "leisure", weather: conditions});
-        if (active && isPackingListData(generated.data)) { setPackingData(generated.data); setChecked(new Set()); setActiveCategory("All"); }
+        if (active && isPackingListData(generated.data)) { setPackingData(generated.data); setChecked(restoreChecked(generated.data, start)); setActiveCategory("All"); }
       })
       .catch((reason: unknown) => {
         if (active) {
@@ -126,6 +149,17 @@ export default function PackingChecklist() {
       const next = new Set(current);
       if (next.has(index)) next.delete(index);
       else next.add(index);
+      if (storageKey && packingData) {
+        try {
+          const labels = Array.from(next)
+            .map((idx) => packingData.packing_list[idx])
+            .filter(Boolean)
+            .map((item) => `${item.category}:${item.item}`);
+          window.localStorage.setItem(storageKey, JSON.stringify(labels));
+        } catch {
+          // Ignore storage quota errors.
+        }
+      }
       return next;
     });
   }
@@ -147,7 +181,7 @@ export default function PackingChecklist() {
         throw new Error("The packing API response did not include a valid packing list.");
       }
       setPackingData(result.data);
-      setChecked(new Set());
+      setChecked(restoreChecked(result.data, departureDate));
       setActiveCategory("All");
       setResponseMessage(result.message || "Packing list returned by the API.");
     } catch (reason: unknown) {
@@ -164,7 +198,7 @@ export default function PackingChecklist() {
           <div>
             <p className="eyebrow">API-GENERATED CHECKLIST</p>
             <h2 className="panel-title">Packing progress</h2>
-            <p className="panel-subtitle">Checklist items come from the packing API; checkmarks are local to this page.</p>
+            <p className="panel-subtitle">Checklist items come from the packing API; checkmarks persist locally per trip.</p>
           </div>
           <span className="stat-icon"><PackageCheck size={17} /></span>
         </div>

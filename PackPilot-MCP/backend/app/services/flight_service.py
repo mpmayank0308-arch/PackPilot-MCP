@@ -15,11 +15,15 @@ class FlightServiceError(RuntimeError):
     """A user-safe error raised when the flight provider cannot be used."""
 
 
+class FlightInputError(ValueError):
+    """Raised when airline code or flight number input is invalid."""
+
+
 def _flight_iata(airline: str, flight_number: str) -> str:
     airline_code = "".join(character for character in airline.upper() if character.isalnum())
     number = "".join(character for character in flight_number.upper() if character.isalnum())
     if not airline_code or not number:
-        raise FlightServiceError("Airline code and flight number are required.")
+        raise FlightInputError("Airline code and flight number are required.")
     return f"{airline_code}{number}"
 
 

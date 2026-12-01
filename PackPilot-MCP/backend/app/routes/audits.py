@@ -1,11 +1,12 @@
 
 from datetime import datetime
-from typing import List, Optional
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field, field_validator
 
+from app.routes.auth import get_current_user
+from app.services import auth_service
 from app.services.audit_service import (
     detect_schedule_collision,
     create_audit_finding,
@@ -13,29 +14,37 @@ from app.services.audit_service import (
 
 router = APIRouter(prefix="/audits", tags=["Audits"])
 
-# Temporary in-memory storage for the MVP.
-# Findings reset when the backend restarts.
-AUDIT_FINDINGS = []
-
 
 class AuditRequest(BaseModel):
     flight_arrival: datetime
     event_start: datetime
-    event_name: str = "Calendar event"
+    event_name: str = Field(default="Calendar event", min_length=1, max_length=200)
     buffer_minutes: int = Field(default=60, ge=0, le=1440)
+
+    @field_validator("event_name")
+    @classmethod
+    def require_event_name(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("Event name cannot be blank.")
+        return cleaned
 
 
 @router.get("/")
-def get_audits():
+def get_audits(user: dict = Depends(get_current_user)):
+    audits = auth_service.list_audits(user["id"])
     return {
         "status": "success",
-        "total_findings": len(AUDIT_FINDINGS),
-        "audits": AUDIT_FINDINGS,
+        "total_findings": len(audits),
+        "audits": audits,
     }
 
 
 @router.post("/check")
-def run_audit(data: AuditRequest):
+def run_audit(
+    data: AuditRequest,
+    user: dict = Depends(get_current_user),
+):
     try:
         result = detect_schedule_collision(
             flight_arrival=data.flight_arrival,
@@ -68,7 +77,7 @@ def run_audit(data: AuditRequest):
             "created_at": datetime.now().astimezone().isoformat(),
         }
 
-        AUDIT_FINDINGS.append(audit)
+        auth_service.create_audit(user["id"], audit)
 
         return {
             "message": "Audit completed successfully",
@@ -81,12 +90,10 @@ def run_audit(data: AuditRequest):
 
 
 @router.get("/summary")
-def get_audit_summary():
-    total = len(AUDIT_FINDINGS)
-    collisions = sum(
-        1 for item in AUDIT_FINDINGS
-        if item["requires_review"]
-    )
+def get_audit_summary(user: dict = Depends(get_current_user)):
+    summary = auth_service.get_audit_summary(user["id"])
+    total = summary["total"]
+    collisions = summary["collisions"]
 
     score = (
         round(((total - collisions) / total) * 100)
@@ -98,7 +105,7 @@ def get_audit_summary():
         "status": "success",
         "total_checks": total,
         "collisions": collisions,
-        "clear_checks": total - collisions,
+        "clear_checks": summary["clear_checks"],
         "audit_score": score,
         "score_message": (
             "Based on completed collision checks"

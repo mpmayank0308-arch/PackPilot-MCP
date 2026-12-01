@@ -37,6 +37,9 @@ def callback(
         )
         return RedirectResponse(target, status_code=303)
 
+    if not error and not code:
+        raise HTTPException(status_code=400, detail="Google did not return an authorization code.")
+
     try:
         gmail_service.complete_oauth(user["id"], state, None if error else code)
     except gmail_service.GmailOAuthStateError as exc:
@@ -47,8 +50,6 @@ def callback(
         return _gmail_redirect("error")
     if error:
         return _gmail_redirect("denied")
-    if not code:
-        raise HTTPException(status_code=400, detail="Google did not return an authorization code.")
     return _gmail_redirect("connected")
 
 

@@ -44,6 +44,18 @@ class LoginRequest(BaseModel):
         return str(value).strip().casefold()
 
 
+class UpdateProfileRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+
+    @field_validator("full_name")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        normalized = " ".join(value.split())
+        if len(normalized) < 2:
+            raise ValueError("Full name must contain at least two characters.")
+        return normalized
+
+
 def _remote_address(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
@@ -130,6 +142,17 @@ def login(data: LoginRequest, request: Request, response: Response):
 @router.get("/me")
 def current_user(user: dict = Depends(get_current_user)):
     return {"user": user}
+
+
+@router.patch("/me")
+def update_current_user(
+    data: UpdateProfileRequest,
+    user: dict = Depends(get_current_user),
+):
+    updated = auth_service.update_user_profile(user["id"], data.full_name)
+    if not updated:
+        raise HTTPException(status_code=404, detail="User account was not found.")
+    return {"message": "Profile updated.", "user": updated}
 
 
 @router.post("/logout")

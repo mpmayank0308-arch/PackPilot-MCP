@@ -339,11 +339,31 @@ def match_airline_guide(airline: Optional[str], flight_number: Optional[str] = N
         if m:
             prefix = m.group(1).upper()
 
+    # 1. Exact IATA code or flight-number prefix match.
     for entry in AIRLINE_DIRECTORY:
         if raw_airline.upper() in entry["iata_codes"] or (prefix and prefix in entry["iata_codes"]):
             return dict(entry)
-        if any(alias in norm for alias in entry["aliases"]) or (norm and norm in entry["airline_name"].lower()):
-            return dict(entry)
+
+    # 2. Exact airline name or exact alias match.
+    if norm:
+        for entry in AIRLINE_DIRECTORY:
+            if norm == entry["airline_name"].lower() or norm in entry["aliases"]:
+                return dict(entry)
+
+        # 3. Word-boundary alias match sorted longest-first so "air india express"
+        # beats "air india" and 2-letter codes like "ba" never match substrings like "air baltic".
+        candidates: list[tuple[int, dict]] = []
+        for entry in AIRLINE_DIRECTORY:
+            for alias in [entry["airline_name"].lower(), *entry["aliases"]]:
+                if len(alias) < 3:
+                    continue
+                if re.search(rf"\b{re.escape(alias)}\b", norm):
+                    candidates.append((len(alias), entry))
+            if len(norm) >= 3 and norm in entry["airline_name"].lower():
+                candidates.append((len(norm), entry))
+        if candidates:
+            candidates.sort(key=lambda pair: pair[0], reverse=True)
+            return dict(candidates[0][1])
 
     display_name = raw_airline or "Your Airline"
     search_q = quote(f"{display_name} flight delay cancellation refund request")
