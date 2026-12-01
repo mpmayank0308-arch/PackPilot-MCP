@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import TypewriterText from "../ui/TypewriterText";
 
 export default function PageHeader({
   eyebrow = "PACKPILOT WORKSPACE",
@@ -15,7 +16,9 @@ export default function PageHeader({
     <header className="page-header">
       <div className="page-header-copy">
         <p className="eyebrow">{eyebrow}</p>
-        <h1 className="page-title">{title}</h1>
+        <h1 className="page-title">
+          <TypewriterText text={title} />
+        </h1>
         <p className="page-description">{description}</p>
       </div>
       {action}

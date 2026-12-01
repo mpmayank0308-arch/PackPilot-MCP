@@ -68,7 +68,15 @@ export default function CalendarContext({
 
   const loadGmailBookings = useCallback(() => {
     if (bookings) return;
-    void apiGet<GmailBookings>("/gmail/bookings").then(setGmailBookings).catch(() => setGmailBookings({flights: [], hotels: []}));
+    void apiGet<{ status?: string }>("/gmail/status")
+      .then((status) => {
+        if (status.status !== "connected") {
+          setGmailBookings({ flights: [], hotels: [] });
+          return;
+        }
+        return apiGet<GmailBookings>("/gmail/bookings").then(setGmailBookings);
+      })
+      .catch(() => setGmailBookings({ flights: [], hotels: [] }));
   }, [bookings]);
 
   useEffect(() => {

@@ -7,6 +7,7 @@ import { CheckCircle2, Eye, EyeOff, UserPlus } from "lucide-react";
 import { apiPost } from "../../lib/api";
 import { getErrorMessage } from "../../lib/utils";
 import ThemeToggle from "../../components/theme/ThemeToggle";
+import TypewriterText from "../../components/ui/TypewriterText";
 
 interface SignupResponse {
   message?: string;
@@ -80,7 +81,7 @@ export default function SignupPage() {
             <p className="eyebrow">CREATE YOUR ACCOUNT</p>
             <ThemeToggle compact />
           </div>
-          <h2>Sign up for PackPilot</h2>
+          <h2><TypewriterText text="Sign up for PackPilot" /></h2>
           <p className="muted">Your password is hashed before it is stored.</p>
           <form className="form-grid" onSubmit={handleSubmit}>
             <div className="field">

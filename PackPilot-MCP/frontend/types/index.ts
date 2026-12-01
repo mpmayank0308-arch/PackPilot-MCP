@@ -11,6 +11,15 @@ export interface Trip {
   purpose?: string | null;
 }
 
+export interface AuditCollisionDetails {
+  has_collision?: boolean;
+  flight_arrival?: string;
+  event_start?: string;
+  buffer_minutes?: number;
+  buffer_end?: string;
+  requires_review?: boolean;
+}
+
 export interface AuditFinding {
   id?: string;
   event_name?: string;
@@ -18,9 +27,10 @@ export interface AuditFinding {
   description?: string;
   status?: string;
   severity?: string;
-  collision?: boolean | { has_collision?: boolean };
+  check_score?: number;
+  collision?: boolean | AuditCollisionDetails;
   requires_review?: boolean;
-  finding?: { description?: string; severity?: string } | null;
+  finding?: { description?: string; severity?: string; status?: string } | null;
   created_at?: string;
 }
 
@@ -123,4 +133,70 @@ export interface AdminStats {
   total_trips?: number;
   active_automations?: number;
   pending_approvals?: number;
+}
+
+export interface AirlineRefundGuide {
+  id: string;
+  airline_name: string;
+  iata_codes: string[];
+  refund_portal_url: string;
+  manage_booking_url: string;
+  support_email?: string | null;
+  support_phone?: string | null;
+  supports_email_claim: boolean;
+  process_steps: string[];
+  required_documents: string[];
+}
+
+export interface RefundAssessment {
+  flight: {
+    airline: string;
+    flight_number: string;
+    booking_reference?: string | null;
+    origin?: string | null;
+    destination?: string | null;
+    departure_date?: string | null;
+    status: string;
+    delay_minutes: number;
+  };
+  guide: AirlineRefundGuide;
+  eligibility: {
+    eligible: boolean;
+    disruption_type: string;
+    severity: "high" | "medium" | "low" | string;
+    headline: string;
+    summary: string;
+    frameworks: string[];
+  };
+  claim_kit: {
+    subject: string;
+    body: string;
+    mailto_url?: string | null;
+    copy_summary: string;
+  };
+  gmail_refund_updates: Array<{
+    email_id?: string | null;
+    subject: string;
+    snippet: string;
+  }>;
+  live_checked?: boolean;
+  live_error?: string | null;
+}
+
+export type RefundClaimStatus = "eligible" | "submitted" | "follow_up" | "refunded";
+
+export interface RefundClaim {
+  id: string;
+  airline: string;
+  flight_number: string;
+  booking_reference?: string | null;
+  origin?: string | null;
+  destination?: string | null;
+  departure_date?: string | null;
+  disruption_type: string;
+  delay_minutes: number;
+  claim_status: RefundClaimStatus;
+  notes: string;
+  created_at: string;
+  updated_at: string;
 }

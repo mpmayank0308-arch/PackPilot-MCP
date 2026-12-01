@@ -16,6 +16,7 @@ const labels: Record<string, string> = {
   "/dashboard/calendar": "Calendar",
   "/dashboard/packing": "Packing",
   "/dashboard/readiness": "Prep & conflicts",
+  "/dashboard/refunds": "Refunds & claims",
   "/dashboard/settings": "Settings",
   "/admin": "Admin console",
 };

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import ThemeToggle from "../theme/ThemeToggle";
 import AnimatedNumber from "../ui/AnimatedNumber";
+import TypewriterText from "../ui/TypewriterText";
 
 interface WorkflowStage {
   id: string;
@@ -119,7 +120,7 @@ export default function HomeLanding() {
           <div className="home-hero-copy">
             <p className="eyebrow">MINIMALIST TRAVEL OPERATIONS</p>
             <h1 className="home-hero-title">
-              Calm, connected planning for every trip.
+              <TypewriterText text="Calm, connected planning for every trip." speedMs={22} />
             </h1>
             <p className="home-hero-subtitle">
               Sync bookings from Gmail, review 90 days of Google Calendar events with approval-gated

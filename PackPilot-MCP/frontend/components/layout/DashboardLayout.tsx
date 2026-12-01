@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Sidebar from "./Sidebar";
 import Navbar from "./Navbar";
 import { apiGet, ApiRequestError } from "../../lib/api";
@@ -13,6 +13,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState<AuthenticatedUser | null>(null);
   const [error, setError] = useState("");
 
@@ -56,7 +57,7 @@ export default function DashboardLayout({
       <Sidebar />
       <main className="dashboard-main">
         <Navbar user={user} />
-        <div className="page-transition">{children}</div>
+        <div className="page-transition" key={pathname}>{children}</div>
       </main>
     </div>
   );

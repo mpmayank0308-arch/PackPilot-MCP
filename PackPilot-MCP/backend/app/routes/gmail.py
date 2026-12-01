@@ -29,17 +29,27 @@ def callback(
     error: str | None = Query(default=None, max_length=128),
     user: dict = Depends(get_current_user),
 ):
+    def _gmail_redirect(result: str) -> RedirectResponse:
+        target = (
+            _frontend_callback_url(result)
+            .replace("calendar=", "gmail=")
+            .replace("/dashboard/calendar?", "/dashboard?")
+        )
+        return RedirectResponse(target, status_code=303)
+
     try:
         gmail_service.complete_oauth(user["id"], state, None if error else code)
     except gmail_service.GmailOAuthStateError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except (google_client.GoogleCalendarOAuthError, google_client.GoogleCalendarConfigurationError) as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except google_client.GoogleCalendarConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except google_client.GoogleCalendarOAuthError:
+        return _gmail_redirect("error")
     if error:
-        raise HTTPException(status_code=400, detail="Gmail authorization was denied.")
+        return _gmail_redirect("denied")
     if not code:
         raise HTTPException(status_code=400, detail="Google did not return an authorization code.")
-    return RedirectResponse(_frontend_callback_url("connected").replace("calendar=", "gmail=").replace("/dashboard/calendar?", "/dashboard?"), status_code=303)
+    return _gmail_redirect("connected")
 
 
 @router.get("/flights")

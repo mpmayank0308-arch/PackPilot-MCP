@@ -119,6 +119,24 @@ def _connect() -> sqlite3.Connection:
             );
             CREATE INDEX IF NOT EXISTS calendar_event_approvals_user_status_idx
                 ON calendar_event_approvals(user_id, status, created_at);
+            CREATE TABLE IF NOT EXISTS refund_claims (
+                id TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                airline TEXT NOT NULL,
+                flight_number TEXT NOT NULL,
+                booking_reference TEXT,
+                origin TEXT,
+                destination TEXT,
+                departure_date TEXT,
+                disruption_type TEXT NOT NULL,
+                delay_minutes INTEGER NOT NULL DEFAULT 0,
+                claim_status TEXT NOT NULL DEFAULT 'eligible',
+                notes TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS refund_claims_user_idx
+                ON refund_claims(user_id, updated_at);
             """
         )
     return connection
@@ -668,5 +686,96 @@ def release_calendar_approval(user_id: int, approval_id: str) -> None:
         connection.commit()
     finally:
         connection.close()
+
+
+def create_refund_claim(user_id: int, claim: dict) -> dict:
+    now = _now().isoformat()
+    claim_id = uuid.uuid4().hex
+    connection = _connect()
+    try:
+        connection.execute(
+            """
+            INSERT INTO refund_claims(
+                id, user_id, airline, flight_number, booking_reference,
+                origin, destination, departure_date, disruption_type,
+                delay_minutes, claim_status, notes, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                claim_id,
+                user_id,
+                claim["airline"],
+                claim["flight_number"],
+                claim.get("booking_reference"),
+                claim.get("origin"),
+                claim.get("destination"),
+                claim.get("departure_date"),
+                claim.get("disruption_type", "delayed"),
+                int(claim.get("delay_minutes") or 0),
+                claim.get("claim_status", "eligible"),
+                claim.get("notes", ""),
+                now,
+                now,
+            ),
+        )
+        row = connection.execute(
+            "SELECT * FROM refund_claims WHERE id = ? AND user_id = ?",
+            (claim_id, user_id),
+        ).fetchone()
+        connection.commit()
+        return dict(row)
+    finally:
+        connection.close()
+
+
+def list_refund_claims(user_id: int) -> list[dict]:
+    connection = _connect()
+    try:
+        rows = connection.execute(
+            """
+            SELECT * FROM refund_claims
+            WHERE user_id = ?
+            ORDER BY updated_at DESC, id DESC
+            """,
+            (user_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def update_refund_claim(
+    user_id: int,
+    claim_id: str,
+    claim_status: Optional[str] = None,
+    notes: Optional[str] = None,
+) -> Optional[dict]:
+    connection = _connect()
+    try:
+        existing = connection.execute(
+            "SELECT * FROM refund_claims WHERE id = ? AND user_id = ?",
+            (claim_id, user_id),
+        ).fetchone()
+        if existing is None:
+            return None
+        next_status = claim_status if claim_status is not None else existing["claim_status"]
+        next_notes = notes if notes is not None else existing["notes"]
+        connection.execute(
+            """
+            UPDATE refund_claims
+            SET claim_status = ?, notes = ?, updated_at = ?
+            WHERE id = ? AND user_id = ?
+            """,
+            (next_status, next_notes, _now().isoformat(), claim_id, user_id),
+        )
+        updated = connection.execute(
+            "SELECT * FROM refund_claims WHERE id = ? AND user_id = ?",
+            (claim_id, user_id),
+        ).fetchone()
+        connection.commit()
+        return dict(updated) if updated else None
+    finally:
+        connection.close()
+
 
 

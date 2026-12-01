@@ -1,8 +1,23 @@
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
 
+function resolveApiBaseUrl(): string {
+  if (typeof window === "undefined") return API_BASE_URL;
+  try {
+    const parsed = new URL(API_BASE_URL);
+    const loopback = new Set(["localhost", "127.0.0.1"]);
+    if (loopback.has(parsed.hostname) && loopback.has(window.location.hostname)) {
+      parsed.hostname = window.location.hostname;
+      return parsed.toString().replace(/\/$/, "");
+    }
+  } catch {
+    // Fall back to configured API_BASE_URL if parsing fails.
+  }
+  return API_BASE_URL;
+}
+
 export function apiUrl(path: string): string {
-  return `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+  return `${resolveApiBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
 export class ApiRequestError extends Error {
@@ -14,7 +29,7 @@ export class ApiRequestError extends Error {
 
 async function request<T>(
   path: string,
-  method: "GET" | "POST" | "PUT",
+  method: "GET" | "POST" | "PUT" | "PATCH",
   body?: unknown,
 ): Promise<T> {
   let response: Response;
@@ -71,4 +86,8 @@ export function apiPost<T>(path: string, body: unknown): Promise<T> {
 
 export function apiPut<T>(path: string, body: unknown): Promise<T> {
   return request<T>(path, "PUT", body);
+}
+
+export function apiPatch<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(path, "PATCH", body);
 }

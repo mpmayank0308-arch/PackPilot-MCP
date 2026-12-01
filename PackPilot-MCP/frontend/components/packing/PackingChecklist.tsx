@@ -78,8 +78,14 @@ export default function PackingChecklist() {
 
   useEffect(() => {
     let active = true;
-    void apiGet<GmailBookings>("/gmail/bookings")
-      .then(async (response) => {
+    void apiGet<{ status?: string }>("/gmail/status")
+      .then(async (status) => {
+        if (!active) return;
+        if (status.status !== "connected") {
+          setTripNotice("Not Available. Connect Gmail or enter trip details to generate a list.");
+          return;
+        }
+        const response = await apiGet<GmailBookings>("/gmail/bookings");
         if (!active) return;
         const flight = response.flights?.[0];
         const hotel = response.hotels?.[0];

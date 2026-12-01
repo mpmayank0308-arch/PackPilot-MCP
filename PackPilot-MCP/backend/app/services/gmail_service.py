@@ -56,6 +56,12 @@ def _extract_flights(messages: list[dict], include_partial: bool = False) -> lis
             continue
         raw_status = str(details.get("flight_status") or "").strip().lower()
         status = next((word for word in ("cancelled", "canceled", "delayed", "boarding", "departed", "arrived", "scheduled") if re.search(rf"\b{word}\b", raw_status)), None)
+        delay_minutes = details.get("delay_minutes")
+        if status is None:
+            if re.search(r"\b(?:cancelled|canceled)\b", source, re.IGNORECASE):
+                status = "cancelled"
+            elif delay_minutes or re.search(r"\bdelayed\b", source, re.IGNORECASE):
+                status = "delayed"
         flights.append({
             "airline": airline,
             "flight_number": number,
@@ -63,6 +69,7 @@ def _extract_flights(messages: list[dict], include_partial: bool = False) -> lis
             "departure_time": departure.astimezone(timezone.utc).isoformat().replace("+00:00", "Z") if departure and departure.tzinfo else None,
             "local_departure_time": details.get("departure_time"),
             "current_status": status,
+            "delay_minutes": delay_minutes,
             "origin": details.get("origin"),
             "destination": details.get("destination"),
             "arrival_date": details.get("arrival_date"),

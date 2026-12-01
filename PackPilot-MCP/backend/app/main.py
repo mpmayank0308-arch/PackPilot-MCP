@@ -13,7 +13,7 @@ load_dotenv(BACKEND_DIR / ".env")
 
 from app.routes import (  # noqa: E402
     admin, approvals, audits, auth, calendar, dashboard,
-    flights, gmail, packing, trips, voice, weather,
+    flights, gmail, packing, refunds, trips, voice, weather,
 )
 
 app = FastAPI(
@@ -85,6 +85,7 @@ app.include_router(approvals.router)
 app.include_router(calendar.router)
 app.include_router(voice.router)
 app.include_router(admin.router)
+app.include_router(refunds.router)
 
 
 @app.get("/")

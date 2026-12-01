@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Luggage,
   Map,
+  ReceiptText,
   Settings,
   ShieldCheck,
   Users,
@@ -20,6 +21,7 @@ const links = [
   { name: "Calendar", path: "/dashboard/calendar", Icon: CalendarDays, tone: "sky" },
   { name: "Packing", path: "/dashboard/packing", Icon: Luggage, tone: "sand" },
   { name: "Prep & conflicts", path: "/dashboard/readiness", Icon: Gauge, tone: "teal" },
+  { name: "Refunds & claims", path: "/dashboard/refunds", Icon: ReceiptText, tone: "rose" },
   { name: "Settings", path: "/dashboard/settings", Icon: Settings, tone: "slate" },
 ];
 

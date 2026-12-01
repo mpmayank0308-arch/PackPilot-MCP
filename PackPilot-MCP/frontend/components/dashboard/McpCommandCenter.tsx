@@ -28,6 +28,7 @@ export interface GmailFlight {
   departure_date?: string | null;
   local_departure_time?: string | null;
   current_status: string | null;
+  delay_minutes?: number | null;
   origin?: string | null;
   destination?: string | null;
   arrival_date?: string | null;
@@ -81,7 +82,10 @@ function nightsBetween(checkIn?: string | null, checkOut?: string | null): numbe
 export default function McpCommandCenter() {
   const [bookings, setBookings] = useState<GmailBookings>({ flights: [], hotels: [] });
   const [gmailStatus, setGmailStatus] = useState("not_connected");
+  const [calendarStatus, setCalendarStatus] = useState("not_connected");
   const [configured, setConfigured] = useState(false);
+  const [calendarConfigured, setCalendarConfigured] = useState(false);
+  const [oauthNotice, setOauthNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -89,14 +93,27 @@ export default function McpCommandCenter() {
     if (!silent) setLoading(true);
     setError("");
     try {
-      const status = await apiGet<{ status: string; configured: boolean }>("/gmail/status");
-      setGmailStatus(status.status);
-      setConfigured(status.configured);
-      if (status.status === "connected") {
-        const result = await apiGet<GmailBookings>("/gmail/bookings");
-        setBookings({ flights: result.flights || [], hotels: result.hotels || [] });
+      const [gmailRes, calendarRes] = await Promise.allSettled([
+        apiGet<{ status: string; configured: boolean }>("/gmail/status"),
+        apiGet<{ status: string; configured: boolean }>("/calendar/status"),
+      ]);
+
+      if (calendarRes.status === "fulfilled") {
+        setCalendarStatus(calendarRes.value.status);
+        setCalendarConfigured(calendarRes.value.configured);
+      }
+
+      if (gmailRes.status === "fulfilled") {
+        setGmailStatus(gmailRes.value.status);
+        setConfigured(gmailRes.value.configured);
+        if (gmailRes.value.status === "connected") {
+          const result = await apiGet<GmailBookings>("/gmail/bookings");
+          setBookings({ flights: result.flights || [], hotels: result.hotels || [] });
+        } else {
+          setBookings({ flights: [], hotels: [] });
+        }
       } else {
-        setBookings({ flights: [], hotels: [] });
+        throw gmailRes.reason;
       }
     } catch (reason) {
       setError(getErrorMessage(reason, "Gmail bookings could not be loaded."));
@@ -108,6 +125,13 @@ export default function McpCommandCenter() {
   useEffect(() => {
     void refresh();
     const result = new URLSearchParams(window.location.search).get("gmail");
+    if (result === "connected") {
+      setOauthNotice("Gmail connected. Scanning your bookings now.");
+    } else if (result === "denied") {
+      setOauthNotice("Gmail access was not granted.");
+    } else if (result === "error") {
+      setOauthNotice("Gmail authorization failed. Check your Google OAuth configuration and try again.");
+    }
     if (result) window.history.replaceState(null, "", window.location.pathname);
   }, [refresh]);
 
@@ -146,10 +170,39 @@ export default function McpCommandCenter() {
           description="Visual itineraries extracted from Gmail, synced with 90-day Calendar events and live weather."
           action={
             <div className="header-actions">
-              {gmailStatus !== "connected" && configured && (
-                <a className="primary-button button-small" href={apiUrl("/gmail/connect")}>
-                  <Mail size={14} /> Connect Gmail
-                </a>
+              {gmailStatus !== "connected" && (
+                configured ? (
+                  <a className="primary-button button-small" href={apiUrl("/gmail/connect")}>
+                    <Mail size={14} /> Connect Gmail
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    className="primary-button button-small"
+                    onClick={() =>
+                      setOauthNotice("Google OAuth is not configured in backend/.env (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_TOKEN_ENCRYPTION_KEY).")
+                    }
+                  >
+                    <Mail size={14} /> Connect Gmail
+                  </button>
+                )
+              )}
+              {calendarStatus !== "connected" && (
+                calendarConfigured ? (
+                  <a className="secondary-button button-small" href={apiUrl("/calendar/connect")}>
+                    <CalendarDays size={14} /> Connect Calendar
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    className="secondary-button button-small"
+                    onClick={() =>
+                      setOauthNotice("Google OAuth is not configured in backend/.env (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_TOKEN_ENCRYPTION_KEY).")
+                    }
+                  >
+                    <CalendarDays size={14} /> Connect Calendar
+                  </button>
+                )
               )}
               <button
                 type="button"
@@ -162,6 +215,8 @@ export default function McpCommandCenter() {
             </div>
           }
         />
+
+        {oauthNotice && <div className="notice spacer-top">{oauthNotice}</div>}
 
         {/* Hero Summary */}
         <section className="panel trip-overview-card">
@@ -304,6 +359,22 @@ export default function McpCommandCenter() {
                       <strong>{textOrFallback(flight.booking_reference)}</strong>
                     </div>
                   </div>
+                </div>
+                <div className="pass-action-strip">
+                  <Link
+                    href={`/dashboard/refunds?${new URLSearchParams({
+                      airline: flight.airline || "",
+                      flight: flight.flight_number || "",
+                    })}`}
+                    className="secondary-button button-small"
+                  >
+                    {["cancelled", "canceled", "delayed"].includes(
+                      (flight.current_status || "").toLowerCase(),
+                    )
+                      ? "Claim refund / guide"
+                      : "Refund & delay guide"}{" "}
+                    <ArrowRight size={12} />
+                  </Link>
                 </div>
               </article>
             ))}

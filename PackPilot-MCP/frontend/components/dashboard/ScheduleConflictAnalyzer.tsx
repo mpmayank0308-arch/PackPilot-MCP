@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   AlertOctagon,
@@ -254,9 +255,12 @@ export default function ScheduleConflictAnalyzer({
   loading: boolean;
   calendarConnected: boolean;
 }) {
+  const [filter, setFilter] = useState<"all" | ConflictSeverity>("all");
   const conflicts = insights.filter((item) => item.severity === "conflict");
   const packEarly = insights.filter((item) => item.severity === "pack_early");
   const clearItems = insights.filter((item) => item.severity === "clear");
+  const visibleInsights =
+    filter === "all" ? insights : insights.filter((item) => item.severity === filter);
 
   return (
     <section className="panel">
@@ -288,31 +292,73 @@ export default function ScheduleConflictAnalyzer({
       </div>
 
       <div className="conflict-summary-strip spacer-top">
-        <div className="command-metric-card">
+        <button
+          type="button"
+          onClick={() => setFilter((cur) => (cur === "conflict" ? "all" : "conflict"))}
+          className={`command-metric-card conflict-metric-btn is-danger ${filter === "conflict" ? "is-selected" : ""}`}
+        >
           <span className="metric-label">Conflicts</span>
           <strong><AnimatedNumber value={conflicts.length} /></strong>
           <span>Overlap with flight/trip</span>
-        </div>
-        <div className="command-metric-card">
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilter((cur) => (cur === "pack_early" ? "all" : "pack_early"))}
+          className={`command-metric-card conflict-metric-btn is-warning ${filter === "pack_early" ? "is-selected" : ""}`}
+        >
           <span className="metric-label">Pack early</span>
           <strong><AnimatedNumber value={packEarly.length} /></strong>
           <span>Meetings before departure</span>
-        </div>
-        <div className="command-metric-card">
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilter((cur) => (cur === "clear" ? "all" : "clear"))}
+          className={`command-metric-card conflict-metric-btn is-success ${filter === "clear" ? "is-selected" : ""}`}
+        >
           <span className="metric-label">Clear events</span>
           <strong><AnimatedNumber value={clearItems.length} /></strong>
           <span>Safe time windows</span>
-        </div>
+        </button>
       </div>
+
+      {!loading && insights.length > 0 && (
+        <div className="conflict-filter-bar spacer-top">
+          <div className="trip-filter-pills" role="tablist" aria-label="Filter schedule alerts">
+            {(
+              [
+                { id: "all", label: `All (${insights.length})`, tone: "cyan" },
+                { id: "conflict", label: `Conflicts (${conflicts.length})`, tone: "rose" },
+                { id: "pack_early", label: `Pack early (${packEarly.length})`, tone: "amber" },
+                { id: "clear", label: `Clear (${clearItems.length})`, tone: "mint" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                data-tab-tone={tab.tone}
+                className={`home-route-tab ${filter === tab.id ? "is-active" : ""}`}
+                onClick={() => setFilter(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {loading && <p className="muted spacer-top">Scanning Calendar, Gmail flights, and Trips…</p>}
 
       {!loading && !calendarConnected && insights.length === 0 && (
-        <div className="notice spacer-top">
-          <CalendarClock size={16} />
-          <span>
-            Connect Google Calendar to automatically detect meeting conflicts and pre-flight packing windows.
-          </span>
+        <div className="notice conflict-empty-notice spacer-top">
+          <div className="list-row-main">
+            <CalendarClock size={16} />
+            <span>
+              Connect Google Calendar to automatically detect meeting conflicts and pre-flight packing windows.
+            </span>
+          </div>
+          <Link href="/dashboard/calendar" className="secondary-button button-small">
+            Connect Calendar <ArrowRight size={12} />
+          </Link>
         </div>
       )}
 
@@ -322,9 +368,15 @@ export default function ScheduleConflictAnalyzer({
         </div>
       )}
 
-      {!loading && insights.length > 0 && (
+      {!loading && insights.length > 0 && visibleInsights.length === 0 && (
+        <div className="empty-state">
+          <p>No items match the selected filter.</p>
+        </div>
+      )}
+
+      {!loading && visibleInsights.length > 0 && (
         <div className="list-stack spacer-top">
-          {insights.map((item) => {
+          {visibleInsights.map((item) => {
             const Icon =
               item.severity === "conflict"
                 ? AlertOctagon

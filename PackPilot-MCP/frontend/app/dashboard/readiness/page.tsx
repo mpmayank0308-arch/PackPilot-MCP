@@ -27,10 +27,10 @@ export default function PrepAndConflictsPage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError("");
-    const [summaryRes, bookingsRes, calStatusRes, calEventsRes, tripsRes, approvalsRes] =
+    const [summaryRes, gmailStatusRes, calStatusRes, calEventsRes, tripsRes, approvalsRes] =
       await Promise.allSettled([
         apiGet<DashboardSummary>("/dashboard/summary"),
-        apiGet<GmailBookings>("/gmail/bookings"),
+        apiGet<{ status?: string }>("/gmail/status"),
         apiGet<{ status?: string }>("/calendar/status"),
         apiGet<{ events?: CalendarEvent[] }>("/calendar/events"),
         apiPost<{ trips?: Trip[] }>("/trips/my", {}),
@@ -38,11 +38,18 @@ export default function PrepAndConflictsPage() {
       ]);
 
     if (summaryRes.status === "fulfilled") setSummary(summaryRes.value);
-    if (bookingsRes.status === "fulfilled") {
-      setBookings({
-        flights: bookingsRes.value.flights || [],
-        hotels: bookingsRes.value.hotels || [],
-      });
+    if (gmailStatusRes.status === "fulfilled" && gmailStatusRes.value.status === "connected") {
+      try {
+        const gmailBookings = await apiGet<GmailBookings>("/gmail/bookings");
+        setBookings({
+          flights: gmailBookings.flights || [],
+          hotels: gmailBookings.hotels || [],
+        });
+      } catch {
+        setBookings({ flights: [], hotels: [] });
+      }
+    } else {
+      setBookings({ flights: [], hotels: [] });
     }
     if (calStatusRes.status === "fulfilled") {
       setCalendarConnected(calStatusRes.value.status === "connected");

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { apiPost } from "../../lib/api";
 import { getErrorMessage } from "../../lib/utils";
 import ThemeToggle from "../../components/theme/ThemeToggle";
+import TypewriterText from "../../components/ui/TypewriterText";
 
 interface LoginResponse {
   message?: string;
@@ -64,7 +65,7 @@ export default function LoginPage() {
             <p className="eyebrow">WELCOME BACK</p>
             <ThemeToggle compact />
           </div>
-          <h2>Sign in to PackPilot</h2>
+          <h2><TypewriterText text="Sign in to PackPilot" /></h2>
           <p className="muted">Use your PackPilot account credentials.</p>
           <form className="form-grid" onSubmit={handleSubmit}>
             <div className="field">
