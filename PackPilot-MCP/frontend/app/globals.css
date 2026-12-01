@@ -3755,3 +3755,104 @@ textarea::placeholder {
   font-size: 11px;
   font-weight: 700;
 }
+
+
+/* ===== Schedule Conflict & Pre-Flight Packing Insights ===== */
+
+.conflict-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.conflict-insight-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface-subtle);
+  transition: transform 130ms ease, border-color 150ms ease;
+}
+
+.conflict-insight-card:hover {
+  transform: translateY(-1px);
+}
+
+.conflict-insight-card.severity-conflict {
+  border-color: rgba(244, 63, 94, 0.36);
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.1), var(--surface-subtle));
+}
+
+.conflict-insight-card.severity-pack_early {
+  border-color: rgba(245, 158, 11, 0.38);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.1), var(--surface-subtle));
+}
+
+.conflict-insight-card.severity-clear {
+  border-color: rgba(16, 185, 129, 0.25);
+}
+
+.conflict-insight-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.conflict-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 9px;
+}
+
+.conflict-icon.severity-conflict {
+  background: rgba(244, 63, 94, 0.14);
+  color: var(--danger);
+}
+
+.conflict-icon.severity-pack_early {
+  background: rgba(245, 158, 11, 0.16);
+  color: var(--warning);
+}
+
+.conflict-icon.severity-clear {
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--mint);
+}
+
+.conflict-insight-reason {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.conflict-insight-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.conflict-insight-rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .conflict-summary-strip {
+    grid-template-columns: 1fr;
+  }
+}

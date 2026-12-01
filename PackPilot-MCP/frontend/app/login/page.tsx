@@ -50,7 +50,7 @@ export default function LoginPage() {
             Bring trip details, schedule checks, and travel preparation into one calm command center.
           </p>
           <div className="auth-feature-list">
-            <div className="auth-feature"><CheckCircle2 size={16} color="var(--mint)" /> See readiness at a glance</div>
+            <div className="auth-feature"><CheckCircle2 size={16} color="var(--mint)" /> Spot flight &amp; meeting conflicts</div>
             <div className="auth-feature"><CheckCircle2 size={16} color="var(--mint)" /> Catch schedule conflicts early</div>
             <div className="auth-feature"><CheckCircle2 size={16} color="var(--mint)" /> Keep trip essentials together</div>
           </div>
