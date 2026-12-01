@@ -4,7 +4,8 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Check, CircleHelp, Luggage, PackageCheck, Sparkles } from "lucide-react";
 import { apiGet, apiPost } from "../../lib/api";
 import { formatDate, getErrorMessage } from "../../lib/utils";
-import type { EmailTripSummary } from "../../types";
+import type { GmailBookings } from "../dashboard/McpCommandCenter";
+import type { WeatherData } from "../../types";
 
 interface PackingItem {
   item: string;
@@ -75,22 +76,33 @@ export default function PackingChecklist() {
 
   useEffect(() => {
     let active = true;
-    void apiGet<EmailTripSummary>("/email/trip-summary")
-      .then((response) => {
+    void apiGet<GmailBookings>("/gmail/bookings")
+      .then(async (response) => {
         if (!active) return;
-        const trip = response.status === "success" ? response.trip_summary : null;
-        if (trip) {
-          if (trip.destination) setDestination(trip.destination);
-          if (trip.departure_date) setDepartureDate(trip.departure_date.slice(0, 10));
-          if (trip.check_out) setReturnDate(trip.check_out.slice(0, 10));
-          setTripNotice("Destination and dates were prefilled from the extracted email trip summary.");
-        } else {
-          setTripNotice("No extracted trip summary is available; enter trip details to generate a list.");
+        const flight = response.flights?.[0];
+        const hotel = response.hotels?.[0];
+        const city = flight?.destination || hotel?.destination;
+        const start = flight?.departure_date || hotel?.check_in;
+        if (!city || !start) { setTripNotice("Not Available. Enter trip details to generate a list."); return; }
+        setDestination(city);
+        setDepartureDate(start);
+        setReturnDate(hotel?.check_out || "");
+        let conditions = "unknown";
+        try {
+          const query = new URLSearchParams({ destination: city, target_date: start });
+          const result = await apiGet<{data: WeatherData}>(`/weather/?${query}`);
+          if (!active) return;
+          conditions = [result.data.weather, typeof result.data.temperature_max_c === "number" && result.data.temperature_max_c >= 30 ? "hot" : "", typeof result.data.temperature_min_c === "number" && result.data.temperature_min_c <= 12 ? "cold" : ""].filter(Boolean).join(" ");
+          setWeather(conditions);
+        } catch (reason) {
+          if (active) setTripNotice(`Weather unavailable: ${getErrorMessage(reason, "forecast unavailable")}. Basic essentials are shown.`);
         }
+        const generated = await apiPost<PackingResponse>("/packing/generate", {destination: city, departure_date: start, return_date: hotel?.check_out || null, purpose: "leisure", weather: conditions});
+        if (active && isPackingListData(generated.data)) { setPackingData(generated.data); setChecked(new Set()); }
       })
       .catch((reason: unknown) => {
         if (active) {
-          setTripNotice(`Could not load extracted trip details: ${getErrorMessage(reason, "trip summary unavailable")}`);
+          setTripNotice(getErrorMessage(reason, "Gmail bookings are unavailable."));
         }
       })
       .finally(() => {
@@ -202,7 +214,7 @@ export default function PackingChecklist() {
         </form>
         {error && <div className="notice notice-error spacer-top">{error}</div>}
         {responseMessage && <div className="notice notice-success spacer-top">{responseMessage}</div>}
-        {packingData && <p className="source-reference">Dates: {departureDate ? formatDate(departureDate) : "not provided"}{returnDate ? ` – ${formatDate(returnDate)}` : ""}. List returned by the backend; checklist state is not synced to Tasks or Keep.</p>}
+        {packingData && <p className="source-reference">Dates: {departureDate ? formatDate(departureDate) : "Not Available"}{returnDate ? ` – ${formatDate(returnDate)}` : ""}. Weather: {weather === "unknown" ? "Not Available" : weather}.</p>}
       </section>
     </div>
   );

@@ -71,7 +71,7 @@ export default function Navbar({ user }: { user: AuthenticatedUser }) {
           <strong>PackPilot MCP</strong>
           <span className="beta-badge">v1.0-BETA</span>
         </div>
-        <p className="topbar-date"><CalendarClock size={13} /> {dateLabel || "Local date"} <span>· Team TYCHO · WHACKiest 2026</span></p>
+        <p className="topbar-date"><CalendarClock size={13} /> {dateLabel || "Local date"}</p>
       </div>
       <nav className="topbar-tabs" aria-label="Product views">
         <Link href="/dashboard" className={`topbar-tab ${pathname === "/dashboard" ? "active" : ""}`}>

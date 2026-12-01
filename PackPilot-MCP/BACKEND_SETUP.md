@@ -27,7 +27,6 @@ channel, then keep them out of GitHub commits and pull requests.
 ```dotenv
 SUPABASE_URL=
 SUPABASE_KEY=
-PACKPILOT_EMAIL_DB_PATH=./email_store.sqlite3
 PACKPILOT_AUTH_DB_PATH=./auth_store.sqlite3
 CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000,http://127.0.0.1:8000
 APP_ENV=development
@@ -45,13 +44,13 @@ FLIGHT_API_KEY=
 The request expects the airline IATA code and flight number, for example `AI` and
 `504`. Keep this key server-side and do not expose it in the frontend.
 
-`PACKPILOT_EMAIL_DB_PATH` and `PACKPILOT_AUTH_DB_PATH` are optional. Relative paths are resolved from the backend working directory. Production should set `APP_ENV=production` and use HTTPS; cookies are then always marked Secure.
+`PACKPILOT_AUTH_DB_PATH` is optional. Relative paths are resolved from the backend working directory. Production should set `APP_ENV=production` and use HTTPS; cookies are then always marked Secure.
 
 Google Calendar OAuth setup, required Google Cloud configuration, and the approval workflow are documented in [CALENDAR_SETUP.md](./CALENDAR_SETUP.md).
 
 ## Database
 
-The Demo Inbox is stored in SQLite and initialized non-destructively. Existing records are preserved.
+Account sessions and Google OAuth credentials are stored in SQLite.
 
 ## Start
 
@@ -80,14 +79,12 @@ cd /Users/gvankeethsai/Desktop/PackPilot-MCP/backend
 python3 -m unittest discover -s tests -v
 ```
 
-## Demo Inbox API
+## Travel APIs
 
-- `GET /email/inbox?folder=inbox`
-- `POST /email/inbox`
-- `PUT /email/inbox/{email_id}/read-status`
-- `POST /email/extract/{email_id}`
-- `GET /email/trip-summary`
-- `POST /email/send`
+- `GET /gmail/connect`, `/gmail/status`, `/gmail/bookings`
+- `GET /calendar/connect`, `/calendar/status`, `/calendar/events`
+- `GET /weather/?destination=...&target_date=YYYY-MM-DD`
+- `POST /packing/generate`
 - `POST /auth/signup`
 - `POST /auth/login`
 - `GET /auth/me`

@@ -9,11 +9,15 @@ router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 def dashboard_summary(user: dict = Depends(get_current_user)):
     from app.services import auth_service
     from app.routes import packing, weather
-    from app.routes.email import get_trip_summary
+    from app.services.gmail_service import extract_bookings
+    from app.integrations.google_client import GoogleGmailNotConnectedError, GoogleCalendarCredentialsError, GoogleGmailApiError
 
-    trip_summary = get_trip_summary().get("trip_summary") or {}
-    flight = trip_summary.get("flight")
-    hotel = trip_summary.get("hotel")
+    try:
+        bookings = extract_bookings(user["id"])
+    except (GoogleGmailNotConnectedError, GoogleCalendarCredentialsError, GoogleGmailApiError):
+        bookings = {"flights": [], "hotels": []}
+    flight = next(iter(bookings["flights"]), None)
+    hotel = next(iter(bookings["hotels"]), None)
 
     packing_completed = packing.PACKING_LIST_GENERATED
     weather_checked = weather.WEATHER_CHECKED

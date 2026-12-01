@@ -341,6 +341,31 @@ def invalidate_session(raw_session_id: Optional[str]) -> None:
         connection.close()
 
 
+def sign_out_and_disconnect(raw_session_id: Optional[str]) -> None:
+    """End this session and forget its owner's Google connections on explicit logout."""
+    if not raw_session_id:
+        return
+    session_hash = hashlib.sha256(raw_session_id.encode("utf-8")).hexdigest()
+    connection = _connect()
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute(
+            "SELECT user_id FROM user_sessions WHERE session_id_hash = ? AND is_active = 1 AND expires_at > ?",
+            (session_hash, _now().isoformat()),
+        ).fetchone()
+        if row:
+            user_id = row["user_id"]
+            connection.execute("DELETE FROM google_gmail_credentials WHERE user_id = ?", (user_id,))
+            connection.execute("DELETE FROM google_calendar_credentials WHERE user_id = ?", (user_id,))
+            connection.execute("UPDATE user_sessions SET is_active = 0 WHERE session_id_hash = ?", (session_hash,))
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 def create_trip(user_id: int, trip: dict) -> dict:
     now = _now().isoformat()
     connection = _connect()

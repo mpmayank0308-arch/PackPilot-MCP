@@ -42,7 +42,7 @@ export default function ArchitectureView() {
     const results = await Promise.allSettled([
       apiGet<AuditListResponse>("/audits/"),
       apiGet<AuditSummary>("/audits/summary"),
-      apiGet<EmailResponse>("/email/extracted"),
+      apiGet<{flights: unknown[]; hotels: unknown[]}>("/gmail/bookings"),
       apiGet<CalendarResponse>("/calendar/status"),
       apiGet<ApprovalResponse>("/approvals/"),
     ]);
@@ -58,7 +58,7 @@ export default function ArchitectureView() {
     else failures.push(getErrorMessage(auditSummary.reason, "Audit summary unavailable."));
 
     if (emailResponse.status === "fulfilled") {
-      setEmailCount(typeof emailResponse.value.count === "number" ? emailResponse.value.count : null);
+      setEmailCount((emailResponse.value.flights?.length || 0) + (emailResponse.value.hotels?.length || 0));
     } else setEmailCount(null);
 
     if (calendarResponse.status === "fulfilled") setCalendarStatus(calendarResponse.value.status ?? "unknown");
@@ -106,7 +106,7 @@ export default function ArchitectureView() {
               <p className="eyebrow">CURRENT APPLICATION FLOW</p>
               <h2 className="panel-title" id="pipeline-title">Four-stage data pipeline</h2>
             </div>
-            <span className="status-pill status-neutral">Conceptual view · not a FastMCP health check</span>
+            <span className="status-pill status-neutral">Application flow</span>
           </div>
           <div className="pipeline-grid spacer-top">
             <article className="pipeline-block">
@@ -114,7 +114,7 @@ export default function ArchitectureView() {
               <Database size={19} />
               <h3>Connected data endpoints</h3>
               <ul>
-                <li>Email: {emailCount === null ? "status unavailable" : `${emailCount} extracted record(s)`}</li>
+                <li>Gmail bookings: {emailCount === null ? "Not Available" : emailCount}</li>
                 <li>Calendar: {calendarStatus ? titleCase(calendarStatus) : "status unavailable"}</li>
                 <li>Weather: forecast endpoint, destination required</li>
                 <li>Tasks / Keep: no integration endpoint</li>
@@ -171,7 +171,7 @@ export default function ArchitectureView() {
             <table className="data-table permission-table">
               <thead><tr><th>Integration</th><th>Current operation</th><th>Access behavior</th><th>Current limitation</th></tr></thead>
               <tbody>
-                <tr><td>Email</td><td><code>GET /email/extracted</code></td><td><span className="status-pill status-success">Read</span></td><td>Inbox scan is not exposed; demo data is separate.</td></tr>
+                <tr><td>Gmail</td><td><code>GET /gmail/bookings</code></td><td><span className="status-pill status-success">Read</span></td><td>Supported booking email formats.</td></tr>
                 <tr><td>Weather</td><td><code>GET /weather/</code></td><td><span className="status-pill status-success">Read</span></td><td>Destination forecast fields only.</td></tr>
                 <tr><td>Calendar</td><td><code>GET /calendar/events</code><br /><code>POST /calendar/events</code><br /><code>POST /approvals/{'{approval_id}'}/approve</code></td><td><span className="status-pill status-warning">OAuth + explicit approval</span></td><td>Google writes occur only after the owner approves a persisted request.</td></tr>
                 <tr><td>Tasks / Keep</td><td>No Tasks / Keep route</td><td><span className="status-pill status-neutral">Unavailable</span></td><td>Packing list generation does not sync remote tasks.</td></tr>

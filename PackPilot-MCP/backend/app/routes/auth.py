@@ -144,7 +144,7 @@ def logout(
 ):
     cookie_secure = _cookie_secure()
     cookie_samesite = _cookie_samesite()
-    auth_service.invalidate_session(session_id)
+    auth_service.sign_out_and_disconnect(session_id)
     response.delete_cookie(
         key=auth_service.SESSION_COOKIE_NAME,
         httponly=True,

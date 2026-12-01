@@ -268,19 +268,20 @@ def _booking_reference(text: str) -> Optional[str]:
         "ticket no", "pnr",
     )
     alternatives = "|".join(re.escape(label) for label in sorted(labels, key=len, reverse=True))
-    match = re.search(
+    matches = re.finditer(
         rf"(?<!\w)(?:{alternatives})(?!\w)\s*(?:(?:is|:|=|#|-)\s*)?"
         r"([A-Z0-9][A-Z0-9-]{2,19})\b",
         text,
         re.IGNORECASE,
     )
-    if not match:
-        return None
-    raw_value = match.group(1)
-    if not any(character.isdigit() for character in raw_value) and not raw_value.isupper():
-        return None
-    value = raw_value.upper()
-    return None if value in {"THE", "AND", "CAN", "WILL", "NOT", "BOOKING"} else value
+    for match in matches:
+        raw_value = match.group(1)
+        if not any(character.isdigit() for character in raw_value) and not raw_value.isupper():
+            continue
+        value = raw_value.upper()
+        if value not in {"THE", "AND", "CAN", "WILL", "NOT", "BOOKING"}:
+            return value
+    return None
 
 
 def _set_place(
@@ -652,7 +653,7 @@ def extract_travel_context(email: dict) -> dict:
         "recipient": email.get("recipient"),
         "received_at": email.get("received_at"),
         "booking_reference": email.get("booking_reference"),
-        "source": email.get("source", "demo_inbox"),
+        "source": email.get("source", "gmail"),
         "type": category,
         "booking_status": email.get("booking_status"),
     }
@@ -748,8 +749,6 @@ def extract_travel_context(email: dict) -> dict:
                     },
                 )
 
-    details["extraction_method"] = "deterministic"
-    details["extraction_version"] = 2
     if uncertainties:
         details["uncertain_fields"] = uncertainties
     if details.get("destination"):

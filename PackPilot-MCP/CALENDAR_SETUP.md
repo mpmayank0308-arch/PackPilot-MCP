@@ -54,6 +54,8 @@ Use `localhost` consistently for the frontend, backend API, and OAuth redirect d
 
 `GET /calendar/connect`, `/calendar/status`, `/calendar/events`, `/approvals/`, and the approval action all require a valid PackPilot session. The callback validates a one-time state value tied to the same user. Raw OAuth credentials are encrypted before persistence, and only the user who created an approval can execute it.
 
+Calendar shows **Connected** after authorization. The connection stays available until the user explicitly signs out; sign-out removes stored Calendar and Gmail credentials.
+
 ## Start and test
 
 Start the backend and frontend using the commands in [BACKEND_SETUP.md](./BACKEND_SETUP.md). Then sign in and connect the Google account in the calendar page.

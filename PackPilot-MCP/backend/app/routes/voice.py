@@ -12,17 +12,6 @@ def generate_briefing(data: dict):
     hotel = data.get("hotel")
     flight = data.get("flight")
 
-    if not destination:
-        try:
-            from app.routes.email import get_trip_summary
-            trip = get_trip_summary().get("trip_summary") or {}
-            destination = trip.get("destination")
-            departure_date = departure_date or trip.get("departure_date")
-            hotel = hotel or trip.get("hotel")
-            flight = flight or trip.get("flight")
-        except Exception:
-            pass
-
     missing = []
     if not destination:
         missing.append("destination")

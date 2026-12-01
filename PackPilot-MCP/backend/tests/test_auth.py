@@ -133,6 +133,19 @@ class AuthenticationApiTests(unittest.TestCase):
         self.client.cookies.set(auth_service.SESSION_COOKIE_NAME, "not-a-valid-session")
         self.assertEqual(self.client.get("/auth/me").status_code, 401)
 
+    def test_google_connections_persist_until_explicit_logout(self):
+        user_id = self.signup().json()["user"]["id"]
+        self.login()
+        auth_service.save_gmail_credentials(user_id, b"gmail-token")
+        auth_service.save_calendar_credentials(user_id, b"calendar-token")
+        self.assertTrue(auth_service.has_gmail_credentials(user_id))
+        self.assertTrue(auth_service.has_calendar_credentials(user_id))
+        self.assertEqual(self.client.post("/auth/logout").status_code, 200)
+        self.assertFalse(auth_service.has_gmail_credentials(user_id))
+        self.assertFalse(auth_service.has_calendar_credentials(user_id))
+        self.login()
+        self.assertEqual(self.client.get("/gmail/status").json()["status"], "not_connected")
+
     def test_wrong_password_unknown_or_inactive_accounts_are_rejected(self):
         self.signup()
         self.assertEqual(self.login("WrongPassword123").status_code, 401)

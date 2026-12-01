@@ -290,7 +290,7 @@ def gmail_status(user_id: int) -> dict:
 def list_gmail_messages(user_id: int) -> list[dict]:
     api = _gmail_api(user_id)
     try:
-        listed = api.users().messages().list(userId="me", q="flight OR itinerary OR e-ticket OR booking", maxResults=100).execute()
+        listed = api.users().messages().list(userId="me", q="flight OR itinerary OR e-ticket OR booking OR hotel OR reservation", maxResults=100).execute()
         result = []
         for item in listed.get("messages", []):
             message = api.users().messages().get(userId="me", id=item["id"], format="full").execute()

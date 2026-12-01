@@ -30,8 +30,12 @@ def complete_oauth(user_id: int, state: str, code: str | None) -> None:
 
 
 def extract_flights(user_id: int) -> list[dict]:
+    return _extract_flights(google_client.list_gmail_messages(user_id))
+
+
+def _extract_flights(messages: list[dict], include_partial: bool = False) -> list[dict]:
     flights = []
-    for message in google_client.list_gmail_messages(user_id):
+    for message in messages:
         details = extract_travel_context(message)
         airline = details.get("airline")
         number = details.get("flight_number")
@@ -39,20 +43,51 @@ def extract_flights(user_id: int) -> list[dict]:
             continue
         source = f'{message.get("subject", "")}\n{message.get("body", "")}'
         match = re.search(r"(?i)(?:departure|departing|departs|flight time)[^\n]{0,70}?\b(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2}))", source)
-        if not match:
+        if not match and not include_partial:
             continue
-        try:
-            departure = datetime.fromisoformat(match.group(1).replace(" ", "T").replace("Z", "+00:00"))
-        except ValueError:
-            continue
+        departure = None
+        if match:
+            try:
+                departure = datetime.fromisoformat(match.group(1).replace(" ", "T").replace("Z", "+00:00"))
+            except ValueError:
+                pass
         # A local time without a stated offset cannot be converted accurately to UTC.
-        if departure.tzinfo is None:
+        if (departure is None or departure.tzinfo is None) and not include_partial:
             continue
-        status = str(details.get("flight_status") or "scheduled").strip().lower()
+        raw_status = str(details.get("flight_status") or "").strip().lower()
+        status = next((word for word in ("cancelled", "canceled", "delayed", "boarding", "departed", "arrived", "scheduled") if re.search(rf"\b{word}\b", raw_status)), None)
         flights.append({
             "airline": airline,
             "flight_number": number,
-            "departure_time": departure.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "departure_date": match.group(1)[:10] if match else details.get("departure_date"),
+            "departure_time": departure.astimezone(timezone.utc).isoformat().replace("+00:00", "Z") if departure and departure.tzinfo else None,
+            "local_departure_time": details.get("departure_time"),
             "current_status": status,
+            "origin": details.get("origin"),
+            "destination": details.get("destination"),
+            "arrival_date": details.get("arrival_date"),
+            "arrival_time": details.get("arrival_time"),
+            "booking_reference": details.get("booking_reference"),
+            "source_email_id": message.get("id"),
         })
     return flights
+
+
+def extract_bookings(user_id: int) -> dict:
+    messages = google_client.list_gmail_messages(user_id)
+    hotels = []
+    for message in messages:
+        details = extract_travel_context(message)
+        if details.get("type") != "hotel" or not details.get("hotel_name"):
+            continue
+        hotels.append({
+            "source_email_id": message["id"],
+            "type": "hotel",
+            "booking_status": details.get("booking_status") or details.get("reservation_status"),
+            "destination": details.get("destination") or details.get("hotel_location"),
+            "hotel_name": details["hotel_name"],
+            "check_in": details.get("check_in"),
+            "check_out": details.get("check_out"),
+            "booking_reference": details.get("booking_reference"),
+        })
+    return {"flights": _extract_flights(messages, include_partial=True), "hotels": hotels}

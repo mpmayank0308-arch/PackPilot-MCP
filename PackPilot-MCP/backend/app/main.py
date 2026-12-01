@@ -12,7 +12,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(BACKEND_DIR / ".env")
 
 from app.routes import (  # noqa: E402
-    admin, approvals, audits, auth, calendar, dashboard, email,
+    admin, approvals, audits, auth, calendar, dashboard,
     flights, gmail, packing, trips, voice, weather,
 )
 
@@ -73,7 +73,6 @@ async def validate_request_origin(request: Request, call_next):
     return await call_next(request)
 
 
-app.include_router(email.router)
 app.include_router(gmail.router)
 app.include_router(flights.router)
 app.include_router(packing.router)

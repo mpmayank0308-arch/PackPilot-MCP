@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Sidebar from "./Sidebar";
 import Navbar from "./Navbar";
-import WorkflowProgress from "./WorkflowProgress";
 import { apiGet, ApiRequestError } from "../../lib/api";
 import type { AuthenticatedUser } from "../../lib/auth";
 
@@ -57,7 +56,6 @@ export default function DashboardLayout({
       <Sidebar />
       <main className="dashboard-main">
         <Navbar user={user} />
-        <WorkflowProgress />
         {children}
       </main>
     </div>

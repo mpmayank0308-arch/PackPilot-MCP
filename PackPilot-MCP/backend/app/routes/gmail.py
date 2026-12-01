@@ -4,6 +4,7 @@ from fastapi.responses import RedirectResponse
 from app.integrations import google_client
 from app.routes.auth import get_current_user
 from app.services import gmail_service
+from app.routes.calendar import _frontend_callback_url
 
 router = APIRouter(prefix="/gmail", tags=["Gmail"])
 
@@ -38,13 +39,25 @@ def callback(
         raise HTTPException(status_code=400, detail="Gmail authorization was denied.")
     if not code:
         raise HTTPException(status_code=400, detail="Google did not return an authorization code.")
-    return {"status": "connected"}
+    return RedirectResponse(_frontend_callback_url("connected").replace("calendar=", "gmail=").replace("/dashboard/calendar?", "/dashboard?"), status_code=303)
 
 
 @router.get("/flights")
 def flights(user: dict = Depends(get_current_user)):
     try:
         return {"flights": gmail_service.extract_flights(user["id"])}
+    except google_client.GoogleGmailNotConnectedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except google_client.GoogleCalendarCredentialsError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except google_client.GoogleGmailApiError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.get("/bookings")
+def bookings(user: dict = Depends(get_current_user)):
+    try:
+        return gmail_service.extract_bookings(user["id"])
     except google_client.GoogleGmailNotConnectedError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except google_client.GoogleCalendarCredentialsError as exc:

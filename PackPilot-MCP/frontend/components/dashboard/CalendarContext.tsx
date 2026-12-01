@@ -5,6 +5,7 @@ import { CalendarDays, Clock3, RefreshCw } from "lucide-react";
 import { apiGet, apiUrl } from "../../lib/api";
 import { formatDate, getErrorMessage } from "../../lib/utils";
 import type { CalendarEvent } from "../../types";
+import type { GmailBookings } from "./McpCommandCenter";
 
 interface CalendarResponse {
   events?: CalendarEvent[];
@@ -20,14 +21,16 @@ interface CalendarStatusResponse {
 export default function CalendarContext({
   compact = false,
   refreshKey = 0,
+  bookings,
 }: {
   compact?: boolean;
   refreshKey?: number;
+  bookings?: GmailBookings;
 }) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [gmailBookings, setGmailBookings] = useState<GmailBookings>({flights: [], hotels: []});
   const [status, setStatus] = useState<string | null>(null);
   const [configured, setConfigured] = useState(false);
-  const [scopes, setScopes] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -46,7 +49,6 @@ export default function CalendarContext({
     if (statusResult.status === "fulfilled") {
       setStatus(statusResult.value.status ?? "unknown");
       setConfigured(statusResult.value.configured === true);
-      setScopes(Array.isArray(statusResult.value.scopes) ? statusResult.value.scopes : []);
     } else {
       setError((current) =>
         current
@@ -61,43 +63,48 @@ export default function CalendarContext({
     void loadCalendar();
   }, [loadCalendar, refreshKey]);
 
+  const loadGmailBookings = useCallback(() => {
+    if (bookings) return;
+    void apiGet<GmailBookings>("/gmail/bookings").then(setGmailBookings).catch(() => setGmailBookings({flights: [], hotels: []}));
+  }, [bookings]);
+
+  useEffect(() => {
+    if (bookings) return;
+    loadGmailBookings();
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") loadGmailBookings(); }, 60_000);
+    window.addEventListener("focus", loadGmailBookings);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", loadGmailBookings); };
+  }, [bookings, loadGmailBookings, refreshKey]);
+
+  const displayedBookings = bookings || gmailBookings;
+
   return (
     <section className="panel">
       <div className="panel-title-row">
         <div>
-          <p className="eyebrow">MCP SOURCE · GOOGLE CALENDAR</p>
           <h2 className="panel-title">Calendar schedule</h2>
-          <p className="panel-subtitle">Calendar connection and events reported by the existing API.</p>
+          <p className="panel-subtitle">Upcoming Google Calendar events and bookings from Gmail.</p>
         </div>
         <div className="header-actions">
-          <span className={`status-pill ${status === "connected" ? "status-success" : "status-neutral"}`}>
-            <span className={status === "connected" ? "integration-status-dot status-connected" : "integration-status-dot status-unknown"} />
-            {status ? status.replaceAll("_", " ") : "Checking"}
-          </span>
-          <button className="ghost-button button-small" onClick={() => void loadCalendar()} disabled={loading} aria-label="Refresh calendar data">
+          {status === "connected" && <span className="status-pill status-success"><span className="integration-status-dot status-connected" />Connected</span>}
+          <button className="ghost-button button-small" onClick={() => { void loadCalendar(); loadGmailBookings(); }} disabled={loading} aria-label="Refresh calendar data">
             <RefreshCw size={13} />
           </button>
-          {configured && (
+          {configured && status !== "connected" && (
             <a className="secondary-button button-small" href={apiUrl("/calendar/connect")}>
-              {status === "connected" ? "Reconnect Google Calendar" : "Connect Google Calendar"}
+              Connect
             </a>
           )}
         </div>
       </div>
-      <p className="source-reference">
-        {scopes.length > 0
-          ? `Google access requested: ${scopes.join(", ")}.`
-          : configured
-            ? "Calendar is not connected."
-            : "Configure the Google OAuth environment settings to enable Calendar."}
-      </p>
+      {!configured && <p className="source-reference">Configure Google OAuth to connect Calendar.</p>}
       {loading && <p className="muted spacer-top">Loading calendar events…</p>}
       {error && <p className="error-text spacer-top">{error}</p>}
-      {!loading && !error && events.length === 0 && (
+      {!loading && !error && events.length === 0 && !displayedBookings.flights.length && !displayedBookings.hotels.length && (
         <div className="empty-state">
           <div>
             <div className="empty-state-icon"><CalendarDays size={18} /></div>
-            <p>{status === "not_connected" ? "Calendar is not connected and no events are available." : "No calendar events were returned by the API."}</p>
+            <p>Not Available</p>
           </div>
         </div>
       )}
@@ -120,6 +127,10 @@ export default function CalendarContext({
           ))}
         </div>
       )}
+      {(displayedBookings.flights.length || displayedBookings.hotels.length) ? <div className="list-stack spacer-top">
+        {(compact ? displayedBookings.flights.slice(0, 2) : displayedBookings.flights).map((flight, index) => <div className="list-row" key={`flight-${index}`}><div className="list-row-main"><span className="stat-icon"><Clock3 size={14} /></span><div><p className="list-row-title">Flight {flight.flight_number} · {flight.airline}</p><p className="list-row-detail">{flight.departure_date || (flight.departure_time ? formatDate(flight.departure_time) : "Not Available")} · {flight.origin || "Not Available"} → {flight.destination || "Not Available"} · Gmail booking</p></div></div></div>)}
+        {(compact ? displayedBookings.hotels.slice(0, 2) : displayedBookings.hotels).map((hotel, index) => <div className="list-row" key={`hotel-${index}`}><div className="list-row-main"><span className="stat-icon"><CalendarDays size={14} /></span><div><p className="list-row-title">{hotel.hotel_name}</p><p className="list-row-detail">{hotel.check_in || "Not Available"} – {hotel.check_out || "Not Available"} · Gmail booking</p></div></div></div>)}
+      </div> : null}
     </section>
   );
 }

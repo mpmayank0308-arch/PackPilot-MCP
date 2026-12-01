@@ -3,7 +3,7 @@ from datetime import date
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.services.weather_service import get_destination_weather
+from app.services.weather_service import get_destination_weather, WeatherProviderError
 
 router = APIRouter(prefix="/weather", tags=["Weather"])
 
@@ -27,12 +27,8 @@ def destination_weather(
             "data": result
         }
 
+    except WeatherProviderError as error:
+        raise HTTPException(status_code=502, detail=str(error))
+
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
-
-    except Exception as error:
-        print("WEATHER API ERROR:", repr(error))
-        raise HTTPException(
-            status_code=502,
-            detail="Weather service is temporarily unavailable"
-        )
