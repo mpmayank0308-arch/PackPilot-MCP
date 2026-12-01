@@ -18,6 +18,12 @@ python3 -m pip install -r requirements.txt
 
 Configure `backend/.env` locally. Do not commit secrets.
 
+For team setup, copy `backend/.env.example` to `backend/.env` and fill in the
+private values supplied by your team. Copy `frontend/.env.example` to
+`frontend/.env.local` if you need to change the frontend API URL. Share actual
+API keys and client secrets through a team password manager or another private
+channel, then keep them out of GitHub commits and pull requests.
+
 ```dotenv
 SUPABASE_URL=
 SUPABASE_KEY=
