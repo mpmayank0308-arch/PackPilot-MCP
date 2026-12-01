@@ -1,0 +1,51 @@
+
+from fastapi import APIRouter, Depends
+
+from app.routes.auth import get_current_user
+router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+
+
+@router.get("/summary")
+def dashboard_summary(user: dict = Depends(get_current_user)):
+    from app.services import auth_service
+    from app.routes import packing, weather
+    from app.routes.email import get_trip_summary
+
+    trip_summary = get_trip_summary().get("trip_summary") or {}
+    flight = trip_summary.get("flight")
+    hotel = trip_summary.get("hotel")
+
+    packing_completed = packing.PACKING_LIST_GENERATED
+    weather_checked = weather.WEATHER_CHECKED
+
+    score = (
+        (30 if flight else 0)
+        + (30 if hotel else 0)
+        + (20 if packing_completed else 0)
+        + (20 if weather_checked else 0)
+    )
+
+    destination = (
+        flight.get("destination") if flight
+        else hotel.get("destination") if hotel
+        else None
+    )
+
+    return {
+        "status": "success",
+        "readiness_score": score,
+        "upcoming_trips": 1 if flight or hotel else 0,
+        "pending_alerts": 0,
+        "pending_approvals": len(auth_service.list_calendar_approvals(user["id"])),
+        "trip": {
+            "destination": destination,
+            "flight": flight,
+            "hotel": hotel
+        },
+        "checklist": {
+            "flight_booking": flight is not None,
+            "hotel_booking": hotel is not None,
+            "packing_list": packing_completed,
+            "weather_check": weather_checked
+        }
+    }

@@ -1,0 +1,326 @@
+.emailPanel {
+  min-width: 0;
+}
+
+.emailPanel :global(.demo-inbox-toolbar) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.emailPanel :global(.demo-folder-tabs) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.emailPanel :global(.demo-folder-tabs button) {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.emailPanel :global(.demo-folder-tabs button.active) {
+  border-color: rgba(99, 102, 241, 0.4);
+  background: var(--accent-soft);
+  color: #e0e7ff;
+}
+
+.emailPanel :global(.inbox-search) {
+  display: flex;
+  width: min(100%, 340px);
+  align-items: center;
+  gap: 8px;
+  padding-left: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  color: var(--muted);
+}
+
+.emailPanel :global(.inbox-search input) {
+  min-height: 36px;
+  padding: 7px 9px 7px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 10px;
+}
+
+.emailPanel :global(.inbox-filters) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 11px;
+}
+
+.emailPanel :global(.demo-inbox-layout) {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.9fr) minmax(0, 1.1fr);
+  gap: 13px;
+  align-items: start;
+}
+
+.emailPanel :global(.demo-inbox-list) {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.emailPanel :global(.demo-email-row) {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: rgba(7, 10, 18, 0.48);
+}
+
+.emailPanel :global(.demo-email-row.selected) {
+  border-color: rgba(99, 102, 241, 0.5);
+  background: rgba(99, 102, 241, 0.08);
+}
+
+.emailPanel :global(.demo-email-open) {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.emailPanel :global(.mail-read-dot) {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--accent-light);
+}
+
+.emailPanel :global(.mail-read-dot.read) {
+  background: #64748b;
+}
+
+.emailPanel :global(.demo-email-row-copy) {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 4px;
+}
+
+.emailPanel :global(.demo-email-row-copy strong),
+.emailPanel :global(.demo-email-row-copy span),
+.emailPanel :global(.demo-email-row-copy small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emailPanel :global(.demo-email-row-copy strong) {
+  color: #e2e8f0;
+  font-size: 10px;
+}
+
+.emailPanel :global(.demo-email-row-copy span) {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.emailPanel :global(.demo-email-row-copy small) {
+  color: var(--faint);
+  font-size: 9px;
+}
+
+.emailPanel :global(.demo-email-open .status-pill) {
+  flex: 0 0 auto;
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emailPanel :global(.demo-email-row-actions) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  padding-left: 16px;
+}
+
+.emailPanel :global(.demo-email-metadata) {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.emailPanel :global(.demo-email-reader) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.emailPanel :global(.demo-email-body) {
+  overflow-wrap: anywhere;
+}
+
+.emailPanel :global(.extracted-fields dt) {
+  color: var(--faint);
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.emailPanel :global(.extracted-fields dd) {
+  margin: 2px 0 0;
+  color: #e2e8f0;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.uncertainList {
+  margin: 7px 0 0;
+  padding-left: 18px;
+  color: var(--text);
+  font-size: 10px;
+}
+
+.uncertainList li + li {
+  margin-top: 5px;
+}
+
+.emailPanel :global(.email-trip-timeline) {
+  display: grid;
+  gap: 8px;
+}
+
+.emailPanel :global(.email-timeline-item) {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(7, 10, 18, 0.42);
+}
+
+.emailPanel :global(.timeline-dot) {
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.emailPanel :global(.email-timeline-item strong) {
+  color: #e2e8f0;
+  font-size: 11px;
+}
+
+.emailPanel :global(.email-timeline-item p) {
+  margin: 3px 0;
+  color: var(--text);
+  font-size: 11px;
+}
+
+.emailPanel :global(.email-timeline-item small) {
+  color: var(--faint);
+  font-size: 9px;
+}
+
+.emailPanel :global(.email-conflict-card),
+.emailPanel :global(.reschedule-draft-form),
+.emailPanel :global(.receive-email-panel) {
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(7, 10, 18, 0.4);
+}
+
+.emailPanel :global(.email-conflict-card) {
+  border-color: rgba(244, 63, 94, 0.24);
+}
+
+.emailPanel :global(.email-conflict-card h4),
+.emailPanel :global(.reschedule-draft-form h4) {
+  margin: 0;
+  font-size: 13px;
+}
+
+.emailPanel :global(.conflict-schedule-grid) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.emailPanel :global(.conflict-schedule-grid > div) {
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(19, 24, 38, 0.65);
+}
+
+.emailPanel :global(.conflict-schedule-grid span),
+.emailPanel :global(.conflict-schedule-grid strong) {
+  display: block;
+}
+
+.emailPanel :global(.conflict-schedule-grid span) {
+  margin-bottom: 4px;
+  color: var(--faint);
+  font-size: 9px;
+}
+
+.emailPanel :global(.conflict-schedule-grid strong) {
+  color: #e2e8f0;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 800px) {
+  .emailPanel :global(.demo-inbox-layout) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .emailPanel :global(.conflict-schedule-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .emailPanel :global(.demo-inbox-toolbar) {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .emailPanel :global(.inbox-search) {
+    width: 100%;
+  }
+
+  .emailPanel :global(.demo-email-open) {
+    flex-wrap: wrap;
+  }
+
+  .emailPanel :global(.demo-email-row-actions) {
+    padding-left: 0;
+  }
+}
