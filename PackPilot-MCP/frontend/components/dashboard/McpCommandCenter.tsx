@@ -18,8 +18,11 @@ import PageHeader from "./PageHeader";
 import CalendarContext from "./CalendarContext";
 import WeatherCard from "./WeatherCard";
 import AnimatedNumber from "../ui/AnimatedNumber";
-import { apiGet, apiUrl } from "../../lib/api";
+import ElevenLabsSummaryCard, { type VoiceSummaryPayload } from "../voice/ElevenLabsSummaryCard";
+import { analyzeScheduleConflicts } from "./ScheduleConflictAnalyzer";
+import { apiGet, apiPost, apiUrl } from "../../lib/api";
 import { formatDate, getErrorMessage } from "../../lib/utils";
+import type { CalendarEvent, Trip } from "../../types";
 
 export interface GmailFlight {
   airline: string;
@@ -445,6 +448,42 @@ export default function McpCommandCenter() {
         <div className="grid-2 spacer-top-lg">
           <WeatherCard destination={destination} targetDate={travelDate} />
           <CalendarContext compact bookings={bookings} />
+        </div>
+
+        {/* ElevenLabs Overview Briefing (Flights + Meetings + Collisions) */}
+        <div className="spacer-top-lg">
+          <ElevenLabsSummaryCard
+            eyebrow="ELEVENLABS · OVERVIEW BRIEFING"
+            title="Voice summary of flights, meetings & collisions"
+            subtitle="Summarizes Gmail flights, 90-day Google Calendar meetings, and detected schedule collisions into spoken audio."
+            buttonLabel="Summarize & speak overview"
+            onGenerate={async () => {
+              const [eventsRes, tripsRes] = await Promise.allSettled([
+                apiGet<{ events?: CalendarEvent[] }>("/calendar/events"),
+                apiPost<{ trips?: Trip[] }>("/trips/my", {}),
+              ]);
+              const events =
+                eventsRes.status === "fulfilled" && Array.isArray(eventsRes.value.events)
+                  ? eventsRes.value.events
+                  : [];
+              const trips =
+                tripsRes.status === "fulfilled" && Array.isArray(tripsRes.value.trips)
+                  ? tripsRes.value.trips
+                  : [];
+              const insights = analyzeScheduleConflicts({ events, bookings, trips });
+              const conflicts = insights.filter((i) => i.severity === "conflict");
+              const packReminders = insights
+                .filter((i) => i.severity === "pack_early")
+                .map((i) => `${i.title} (${i.gapLabel})`);
+              return apiPost<VoiceSummaryPayload>("/voice/overview", {
+                flights: bookings.flights,
+                hotels: bookings.hotels,
+                events,
+                conflicts,
+                pack_reminders: packReminders,
+              });
+            }}
+          />
         </div>
       </div>
     </DashboardLayout>

@@ -22,6 +22,7 @@ import { apiGet, apiPatch, apiPost } from "../../lib/api";
 import { formatDate, getErrorMessage, titleCase } from "../../lib/utils";
 import type { GmailBookings, GmailFlight } from "../dashboard/McpCommandCenter";
 import type { RefundAssessment, RefundClaim, RefundClaimStatus } from "../../types";
+import ElevenLabsSummaryCard, { type VoiceSummaryPayload } from "../voice/ElevenLabsSummaryCard";
 
 const STATUS_OPTIONS: Array<{ value: RefundClaimStatus; label: string }> = [
   { value: "eligible", label: "Eligible" },
@@ -641,6 +642,33 @@ export default function RefundAssistant() {
             </div>
           )}
         </section>
+      )}
+
+      {/* 2.5 ElevenLabs Claim Report Voice Summary */}
+      {assessment && (
+        <ElevenLabsSummaryCard
+          eyebrow="ELEVENLABS · CLAIM REPORT VOICE"
+          title="Spoken refund claim summary"
+          subtitle="Summarizes eligibility, passenger rights, next steps, and tracked claims into voice audio."
+          buttonLabel="Summarize & speak claim"
+          onGenerate={() =>
+            apiPost<VoiceSummaryPayload>("/voice/refund-summary", {
+              airline: assessment.flight.airline,
+              flight_number: assessment.flight.flight_number,
+              booking_reference: assessment.flight.booking_reference || null,
+              origin: assessment.flight.origin || null,
+              destination: assessment.flight.destination || null,
+              departure_date: assessment.flight.departure_date || null,
+              status: assessment.flight.status,
+              delay_minutes: assessment.flight.delay_minutes,
+              eligible: assessment.eligibility.eligible,
+              headline: assessment.eligibility.headline,
+              frameworks: assessment.eligibility.frameworks,
+              process_steps: assessment.guide.process_steps,
+              tracked_claims_count: claims.length,
+            })
+          }
+        />
       )}
 
       {/* 3. Two-Column Process Guide + Pre-Filled Claim Kit */}
