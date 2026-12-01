@@ -6,6 +6,7 @@ import { apiGet, apiPost } from "../../lib/api";
 import { formatDate, getErrorMessage } from "../../lib/utils";
 import type { GmailBookings } from "../dashboard/McpCommandCenter";
 import type { WeatherData } from "../../types";
+import AnimatedNumber from "../ui/AnimatedNumber";
 
 interface PackingItem {
   item: string;
@@ -59,6 +60,7 @@ export default function PackingChecklist() {
   const [weather, setWeather] = useState("unknown");
   const [packingData, setPackingData] = useState<PackingListData | null>(null);
   const [checked, setChecked] = useState<Set<number>>(new Set());
+  const [activeCategory, setActiveCategory] = useState("All");
   const [loadingTrip, setLoadingTrip] = useState(true);
   const [tripNotice, setTripNotice] = useState("");
   const [responseMessage, setResponseMessage] = useState("");
@@ -98,7 +100,7 @@ export default function PackingChecklist() {
           if (active) setTripNotice(`Weather unavailable: ${getErrorMessage(reason, "forecast unavailable")}. Basic essentials are shown.`);
         }
         const generated = await apiPost<PackingResponse>("/packing/generate", {destination: city, departure_date: start, return_date: hotel?.check_out || null, purpose: "leisure", weather: conditions});
-        if (active && isPackingListData(generated.data)) { setPackingData(generated.data); setChecked(new Set()); }
+        if (active && isPackingListData(generated.data)) { setPackingData(generated.data); setChecked(new Set()); setActiveCategory("All"); }
       })
       .catch((reason: unknown) => {
         if (active) {
@@ -140,6 +142,7 @@ export default function PackingChecklist() {
       }
       setPackingData(result.data);
       setChecked(new Set());
+      setActiveCategory("All");
       setResponseMessage(result.message || "Packing list returned by the API.");
     } catch (reason: unknown) {
       setError(getErrorMessage(reason, "The packing list could not be generated."));
@@ -169,11 +172,24 @@ export default function PackingChecklist() {
                 <p className="list-row-title">{packingData.destination}</p>
                 <p className="list-row-detail">{packingData.duration_days} day trip · {packingData.total_items} returned items · {packingData.purpose}</p>
               </div>
-              <strong>{completion}%</strong>
+              <strong><AnimatedNumber value={completion} suffix="%" /></strong>
             </div>
             <div className="progress-track spacer-top"><div className="progress-fill" style={{ width: `${completion}%` }} /></div>
             <p className="muted spacer-top">Completed {checked.size} of {totalItems} checklist entries.</p>
-            {categories.map((category) => (
+            <div className="home-route-selector spacer-top" role="tablist" aria-label="Filter packing categories">
+              {["All", ...categories].map((category, idx) => (
+                <button
+                  key={category}
+                  type="button"
+                  data-tab-tone={idx === 0 ? "cyan" : idx % 3 === 1 ? "sand" : idx % 3 === 2 ? "mint" : "sky"}
+                  className={`home-route-tab ${activeCategory === category ? "is-active" : ""}`}
+                  onClick={() => setActiveCategory(category)}
+                >
+                  {category}
+                </button>
+              ))}
+            </div>
+            {(activeCategory === "All" ? categories : categories.filter((c) => c === activeCategory)).map((category) => (
               <div className="spacer-top" key={category}>
                 <p className="eyebrow">{category.toUpperCase()}</p>
                 {packingData.packing_list.map((item, index) => item.category === category && (

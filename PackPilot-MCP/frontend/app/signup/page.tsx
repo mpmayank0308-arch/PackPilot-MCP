@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Eye, EyeOff, UserPlus } from "lucide-react";
 import { apiPost } from "../../lib/api";
 import { getErrorMessage } from "../../lib/utils";
+import ThemeToggle from "../../components/theme/ThemeToggle";
 
 interface SignupResponse {
   message?: string;
@@ -30,8 +31,8 @@ export default function SignupPage() {
       setError("Passwords do not match.");
       return;
     }
-    if (password.length < 12 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password)) {
-      setError("Use at least 12 characters with lowercase, uppercase, and a number.");
+    if (password.length < 8) {
+      setError("Use at least 8 characters.");
       return;
     }
 
@@ -57,7 +58,7 @@ export default function SignupPage() {
     <main className="auth-shell">
       <section className="auth-aside">
         <Link href="/" className="brand">
-          <span className="brand-mark">P</span>
+          <img src="/packpilot-logo.jpeg" alt="PackPilot" className="brand-logo-img" />
           <span>PACKPILOT</span>
         </Link>
         <div>
@@ -70,12 +71,15 @@ export default function SignupPage() {
             <div className="auth-feature"><CheckCircle2 size={16} color="var(--mint)" /> Private trip records</div>
           </div>
         </div>
-        <p className="muted">PackPilot MCP · Travel operations workspace</p>
+        <p className="muted">PackPilot · Travel operations workspace</p>
       </section>
 
       <section className="auth-card-wrap">
         <div className="auth-card">
-          <p className="eyebrow">CREATE YOUR ACCOUNT</p>
+          <div className="auth-card-top">
+            <p className="eyebrow">CREATE YOUR ACCOUNT</p>
+            <ThemeToggle compact />
+          </div>
           <h2>Sign up for PackPilot</h2>
           <p className="muted">Your password is hashed before it is stored.</p>
           <form className="form-grid" onSubmit={handleSubmit}>
@@ -90,16 +94,16 @@ export default function SignupPage() {
             <div className="field">
               <label htmlFor="password">Password</label>
               <div className="password-input-wrap">
-                <input id="password" autoComplete="new-password" type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} maxLength={128} required />
+                <input id="password" autoComplete="new-password" type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} maxLength={128} required />
                 <button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((visible) => !visible)}>
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
-              <span className="field-hint">At least 12 characters, including uppercase, lowercase, and a number.</span>
+              <span className="field-hint">At least 8 characters (letters or digits).</span>
             </div>
             <div className="field">
               <label htmlFor="confirm-password">Confirm password</label>
-              <input id="confirm-password" autoComplete="new-password" type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={12} maxLength={128} required />
+              <input id="confirm-password" autoComplete="new-password" type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} maxLength={128} required />
             </div>
             {error && <div className="notice notice-error" role="alert">{error}</div>}
             {success && <div className="notice notice-success" role="status">{success}</div>}

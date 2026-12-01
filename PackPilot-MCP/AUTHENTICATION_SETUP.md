@@ -15,7 +15,7 @@ Tables are added with non-destructive `CREATE TABLE IF NOT EXISTS` statements. E
 
 ## Password and session handling
 
-- Passwords must be at least 12 characters and contain lowercase, uppercase, and numeric characters.
+- Passwords must be at least 8 characters.
 - Passwords are hashed using Argon2id. Plaintext passwords are never stored.
 - Login generates a cryptographically random opaque session id. Only its SHA-256 hash is stored in SQLite.
 - The raw id is returned only as an HttpOnly cookie; it is not included in JSON.

@@ -5,20 +5,34 @@ GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 
 
-def get_coordinates(destination: str):
-    response = requests.get(
-        GEOCODING_URL,
-        params={
-            "name": destination,
-            "count": 1,
-            "language": "en",
-            "format": "json"
-        },
-        timeout=15
-    )
+def _destination_candidates(destination: str) -> list[str]:
+    normalized = " ".join(destination.split()).replace(" ,", ",").strip(" ,")
+    if not normalized:
+        return []
+    candidates = [normalized]
+    for part in (segment.strip() for segment in normalized.split(",")):
+        if part and part not in candidates:
+            candidates.append(part)
+    return candidates
 
-    response.raise_for_status()
-    results = response.json().get("results", [])
+
+def get_coordinates(destination: str):
+    results = []
+    for query in _destination_candidates(destination):
+        response = requests.get(
+            GEOCODING_URL,
+            params={
+                "name": query,
+                "count": 1,
+                "language": "en",
+                "format": "json"
+            },
+            timeout=15
+        )
+        response.raise_for_status()
+        results = response.json().get("results", [])
+        if results:
+            break
 
     if not results:
         raise ValueError("Destination not found")

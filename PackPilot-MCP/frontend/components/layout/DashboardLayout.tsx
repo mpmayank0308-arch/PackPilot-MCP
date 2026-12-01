@@ -56,7 +56,7 @@ export default function DashboardLayout({
       <Sidebar />
       <main className="dashboard-main">
         <Navbar user={user} />
-        {children}
+        <div className="page-transition">{children}</div>
       </main>
     </div>
   );

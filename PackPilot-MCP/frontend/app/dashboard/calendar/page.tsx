@@ -132,88 +132,90 @@ export default function CalendarPage() {
         {connectionNotice && <div className="notice spacer-top">{connectionNotice}</div>}
         <CalendarContext refreshKey={calendarRefreshKey} />
 
-        <section className="panel spacer-top-lg">
-          <div className="panel-title-row">
-            <div>
-              <p className="eyebrow">APPROVAL WORKFLOW</p>
-              <h2 className="panel-title">Pending approvals</h2>
-              <p className="panel-subtitle">Only an authenticated owner can approve their own event request.</p>
+        <div className="grid-2 spacer-top-lg">
+          <section className="panel">
+            <div className="panel-title-row">
+              <div>
+                <p className="eyebrow">APPROVAL WORKFLOW</p>
+                <h2 className="panel-title">Pending approvals</h2>
+                <p className="panel-subtitle">Only an authenticated owner can approve their own event request.</p>
+              </div>
+              <span className="status-pill status-neutral">
+                {approvalError || approvals === null
+                  ? "Unavailable"
+                  : `${approvals.length} pending`}
+              </span>
             </div>
-            <span className="status-pill status-neutral">
-              {approvalError || approvals === null
-                ? "Unavailable"
-                : `${approvals.length} pending`}
-            </span>
-          </div>
-          {approvalError && <p className="error-text spacer-top">{approvalError}</p>}
-          {!approvalError && approvals?.length === 0 && (
-            <div className="empty-state"><p>No calendar approvals are pending.</p></div>
-          )}
-          {!approvalError && approvals && approvals.length > 0 && (
-            <div className="list-stack spacer-top">
-              {approvals.map((approval) => {
-                const isApproving = approvingId === approval.id;
-                return (
-                  <article className="list-row" key={approval.id}>
-                    <div className="list-row-main">
-                      <span className="stat-icon"><CalendarDays size={14} /></span>
-                      <div>
-                        <p className="list-row-title">{approval.title}</p>
-                        <p className="list-row-detail">
-                          {formatDate(approval.start_time)}{formatTime(approval.start_time)}
-                          {" – "}{formatTime(approval.end_time)}
-                          {approval.description ? ` · ${approval.description}` : ""}
-                        </p>
+            {approvalError && <p className="error-text spacer-top">{approvalError}</p>}
+            {!approvalError && approvals?.length === 0 && (
+              <div className="empty-state"><p>No calendar approvals are pending.</p></div>
+            )}
+            {!approvalError && approvals && approvals.length > 0 && (
+              <div className="list-stack spacer-top">
+                {approvals.map((approval) => {
+                  const isApproving = approvingId === approval.id;
+                  return (
+                    <article className="list-row" key={approval.id}>
+                      <div className="list-row-main">
+                        <span className="stat-icon"><CalendarDays size={14} /></span>
+                        <div>
+                          <p className="list-row-title">{approval.title}</p>
+                          <p className="list-row-detail">
+                            {formatDate(approval.start_time)}{formatTime(approval.start_time) ? `, ${formatTime(approval.start_time)}` : ""}
+                            {formatTime(approval.end_time) ? ` – ${formatTime(approval.end_time)}` : ""}
+                            {approval.description ? ` · ${approval.description}` : ""}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    <button
-                      className="primary-button button-small"
-                      onClick={() => void approveCalendarEvent(approval.id)}
-                      disabled={approvingId !== null}
-                    >
-                      {isApproving ? "Creating…" : approval.status === "processing" ? "Retry approval" : "Approve & create"}
-                    </button>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                      <button
+                        className="primary-button button-small"
+                        onClick={() => void approveCalendarEvent(approval.id)}
+                        disabled={approvingId !== null}
+                      >
+                        {isApproving ? "Creating…" : approval.status === "processing" ? "Retry approval" : "Approve & create"}
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
 
-        <section className="panel spacer-top-lg">
-          <div className="panel-title-row">
-            <div>
-              <p className="eyebrow">REQUEST AN EVENT</p>
-              <h2 className="panel-title">Add a calendar event</h2>
-              <p className="panel-subtitle">Submitting only creates a pending approval; Google Calendar is unchanged until you approve it.</p>
+          <section className="panel">
+            <div className="panel-title-row">
+              <div>
+                <p className="eyebrow">REQUEST AN EVENT</p>
+                <h2 className="panel-title">Add a calendar event</h2>
+                <p className="panel-subtitle">Submitting only creates a pending approval; Google Calendar is unchanged until you approve it.</p>
+              </div>
+              <CalendarDays size={18} color="var(--accent-light)" />
             </div>
-            <CalendarDays size={18} color="var(--accent-light)" />
-          </div>
-          <form className="form-grid spacer-top" onSubmit={requestCalendarEvent}>
-            <div className="field field-wide">
-              <label htmlFor="event-title">Event title</label>
-              <input id="event-title" value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={200} />
-            </div>
-            <div className="field field-wide">
-              <label htmlFor="event-description">Description</label>
-              <textarea id="event-description" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={4000} />
-            </div>
-            <div className="field">
-              <label htmlFor="event-start">Start time</label>
-              <input id="event-start" type="datetime-local" value={startTime} onChange={(event) => setStartTime(event.target.value)} required />
-            </div>
-            <div className="field">
-              <label htmlFor="event-end">End time</label>
-              <input id="event-end" type="datetime-local" min={startTime} value={endTime} onChange={(event) => setEndTime(event.target.value)} required />
-            </div>
-            {error && <div className="notice notice-error field-wide"><ShieldAlert size={15} />{error}</div>}
-            {requestPending && <div className="notice field-wide"><CircleHelp size={15} />The event request is pending. Review it above and approve it to create the Google Calendar event.</div>}
-            <div className="form-actions field-wide">
-              <span className="muted">No event is created without your approval.</span>
-              <button type="submit" className="primary-button" disabled={submitting}>{submitting ? "Submitting…" : "Submit for approval"}</button>
-            </div>
-          </form>
-        </section>
+            <form className="form-grid spacer-top" onSubmit={requestCalendarEvent}>
+              <div className="field field-wide">
+                <label htmlFor="event-title">Event title</label>
+                <input id="event-title" value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={200} />
+              </div>
+              <div className="field field-wide">
+                <label htmlFor="event-description">Description</label>
+                <textarea id="event-description" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={4000} />
+              </div>
+              <div className="field">
+                <label htmlFor="event-start">Start time</label>
+                <input id="event-start" type="datetime-local" value={startTime} onChange={(event) => setStartTime(event.target.value)} required />
+              </div>
+              <div className="field">
+                <label htmlFor="event-end">End time</label>
+                <input id="event-end" type="datetime-local" min={startTime} value={endTime} onChange={(event) => setEndTime(event.target.value)} required />
+              </div>
+              {error && <div className="notice notice-error field-wide"><ShieldAlert size={15} />{error}</div>}
+              {requestPending && <div className="notice field-wide"><CircleHelp size={15} />The event request is pending. Review it and approve it to create the Google Calendar event.</div>}
+              <div className="form-actions field-wide">
+                <span className="muted">No event is created without your approval.</span>
+                <button type="submit" className="primary-button" disabled={submitting}>{submitting ? "Submitting…" : "Submit for approval"}</button>
+              </div>
+            </form>
+          </section>
+        </div>
       </div>
     </DashboardLayout>
   );
@@ -222,5 +224,5 @@ export default function CalendarPage() {
 function formatTime(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return `, ${new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date)}`;
+  return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date);
 }

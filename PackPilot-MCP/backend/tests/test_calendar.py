@@ -279,6 +279,63 @@ class CalendarApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_calendar_oauth_flow_disables_stateless_pkce_and_paginates_events(self):
+        fake_flow = unittest.mock.MagicMock()
+        fake_flow.authorization_url.return_value = ("https://accounts.google.com/o/oauth2/auth?state=s", "s")
+        fake_flow.credentials = Credentials(
+            token="access-123",
+            refresh_token="refresh-123",
+            token_uri="https://oauth2.googleapis.com/token",
+            client_id="test-client-id",
+            client_secret="test-client-secret",
+            scopes=google_client.CALENDAR_SCOPES,
+        )
+
+        with patch("app.integrations.google_client.Flow.from_client_config", return_value=fake_flow) as from_config:
+            url = google_client.authorization_url("state-abc")
+            self.assertIn("https://accounts.google.com", url)
+            self.assertEqual(from_config.call_args.kwargs["autogenerate_code_verifier"], False)
+            auth_kwargs = fake_flow.authorization_url.call_args.kwargs
+            self.assertNotIn("include_granted_scopes", auth_kwargs)
+
+            google_client.exchange_code(1, "auth-code", "state-abc")
+            self.assertEqual(from_config.call_args.kwargs["autogenerate_code_verifier"], False)
+            fake_flow.fetch_token.assert_called_once_with(code="auth-code")
+
+        page_one = {
+            "items": [
+                {
+                    "id": "e1",
+                    "summary": "Trip Prep",
+                    "description": "",
+                    "start": {"dateTime": "2026-12-05T10:00:00Z"},
+                    "end": {"dateTime": "2026-12-05T11:00:00Z"},
+                }
+            ],
+            "nextPageToken": "page-2",
+        }
+        page_two = {
+            "items": [
+                {
+                    "id": "e2",
+                    "summary": "Flight Day",
+                    "description": "Terminal 2",
+                    "start": {"date": "2026-12-10"},
+                    "end": {"date": "2026-12-11"},
+                }
+            ],
+        }
+        fake_api = unittest.mock.MagicMock()
+        fake_api.events.return_value.list.return_value.execute.side_effect = [page_one, page_two]
+        with patch.object(google_client, "_calendar_api", return_value=fake_api):
+            events = google_client.list_events(1)
+
+        self.assertEqual([item["title"] for item in events], ["Trip Prep", "Flight Day"])
+        list_calls = fake_api.events.return_value.list.call_args_list
+        self.assertEqual(len(list_calls), 2)
+        self.assertNotIn("pageToken", list_calls[0].kwargs)
+        self.assertEqual(list_calls[1].kwargs["pageToken"], "page-2")
+
 
 if __name__ == "__main__":
     unittest.main()

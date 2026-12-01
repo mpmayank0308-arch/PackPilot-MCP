@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarDays,
-  Boxes,
   Gauge,
   LayoutDashboard,
   Luggage,
@@ -15,14 +14,13 @@ import {
 } from "lucide-react";
 
 const links = [
-  { name: "Overview", path: "/dashboard", Icon: LayoutDashboard },
-  { name: "MCP architecture", path: "/dashboard/architecture", Icon: Boxes },
-  { name: "My trips", path: "/dashboard/trips", Icon: Map },
-  { name: "Audits", path: "/dashboard/audits", Icon: ShieldCheck },
-  { name: "Calendar", path: "/dashboard/calendar", Icon: CalendarDays },
-  { name: "Packing", path: "/dashboard/packing", Icon: Luggage },
-  { name: "Readiness", path: "/dashboard/readiness", Icon: Gauge },
-  { name: "Settings", path: "/dashboard/settings", Icon: Settings },
+  { name: "Overview", path: "/dashboard", Icon: LayoutDashboard, tone: "cyan" },
+  { name: "My trips", path: "/dashboard/trips", Icon: Map, tone: "mint" },
+  { name: "Audits", path: "/dashboard/audits", Icon: ShieldCheck, tone: "amber" },
+  { name: "Calendar", path: "/dashboard/calendar", Icon: CalendarDays, tone: "sky" },
+  { name: "Packing", path: "/dashboard/packing", Icon: Luggage, tone: "sand" },
+  { name: "Readiness", path: "/dashboard/readiness", Icon: Gauge, tone: "teal" },
+  { name: "Settings", path: "/dashboard/settings", Icon: Settings, tone: "slate" },
 ];
 
 export default function Sidebar() {
@@ -31,7 +29,7 @@ export default function Sidebar() {
   return (
     <aside className="sidebar">
       <Link href="/dashboard" className="brand" aria-label="PackPilot home">
-        <span className="brand-mark">P</span>
+        <img src="/packpilot-logo.jpeg" alt="PackPilot" className="brand-logo-img" />
         <span>PACKPILOT</span>
       </Link>
 
@@ -42,6 +40,7 @@ export default function Sidebar() {
           <Link
             key={link.path}
             href={link.path}
+            data-tab-tone={link.tone}
             className={`sidebar-link ${pathname === link.path ? "active" : ""}`}
             aria-current={pathname === link.path ? "page" : undefined}
           >
@@ -56,6 +55,7 @@ export default function Sidebar() {
       <nav className="sidebar-nav sidebar-admin" aria-label="Administration">
         <Link
           href="/admin"
+          data-tab-tone="rose"
           className={`sidebar-link ${pathname.startsWith("/admin") ? "active" : ""}`}
           aria-current={pathname.startsWith("/admin") ? "page" : undefined}
         >

@@ -1,5 +1,4 @@
 import os
-import re
 from typing import Optional
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
@@ -12,7 +11,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 class SignupRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     email: EmailStr = Field(max_length=254)
-    password: str = Field(min_length=12, max_length=128)
+    password: str = Field(min_length=8, max_length=128)
 
     @field_validator("full_name")
     @classmethod
@@ -30,12 +29,8 @@ class SignupRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def enforce_password_strength(cls, value: str) -> str:
-        if not (
-            re.search(r"[a-z]", value)
-            and re.search(r"[A-Z]", value)
-            and re.search(r"\d", value)
-        ):
-            raise ValueError("Password must contain lowercase, uppercase, and numeric characters.")
+        if len(value) < 8:
+            raise ValueError("Password must be at least 8 characters long.")
         return value
 
 

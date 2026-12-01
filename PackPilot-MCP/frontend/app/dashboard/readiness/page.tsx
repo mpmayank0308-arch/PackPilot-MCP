@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, CircleHelp, ClipboardCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, CheckCircle2, CircleHelp, ClipboardCheck } from "lucide-react";
 import DashboardLayout from "../../../components/layout/DashboardLayout";
 import PageHeader from "../../../components/dashboard/PageHeader";
 import ReadinessScore from "../../../components/dashboard/ReadinessScore";
@@ -34,36 +35,60 @@ export default function ReadinessPage() {
 
   const checklist = summary?.checklist;
   const requirements = [
-    ["Flight booking", checklist?.flight_booking],
-    ["Hotel booking", checklist?.hotel_booking],
-    ["Packing list", checklist?.packing_list],
-    ["Destination weather", checklist?.weather_check],
-  ] as const;
+    { label: "Flight booking", complete: checklist?.flight_booking, href: "/dashboard", action: "Open Overview" },
+    { label: "Hotel booking", complete: checklist?.hotel_booking, href: "/dashboard", action: "Open Overview" },
+    { label: "Packing list", complete: checklist?.packing_list, href: "/dashboard/packing", action: "Generate list" },
+    { label: "Destination weather", complete: checklist?.weather_check, href: "/dashboard/packing", action: "Check weather" },
+  ];
 
   return (
     <DashboardLayout>
       <div className="page-container">
-        <PageHeader eyebrow="TRAVEL PREPARATION" title="Readiness" description="Understand what is complete and what still needs attention before you travel." />
+        <PageHeader
+          eyebrow="TRAVEL PREPARATION"
+          title="Readiness"
+          description="Animated trip readiness gauge and direct links to complete missing items."
+        />
         {error && <div className="notice notice-error spacer-top">{error}</div>}
         <section className="grid-2">
           <ReadinessScore summary={summary} loading={loading} />
-          <WeatherCard destination={summary?.trip?.destination ?? undefined} />
+          <WeatherCard
+            destination={summary?.trip?.destination ?? undefined}
+            targetDate={summary?.trip?.flight?.departure_date || summary?.trip?.hotel?.check_in || null}
+          />
         </section>
         <section className="panel spacer-top-lg">
           <div className="panel-title-row">
-            <div><p className="eyebrow">PREPARATION CHECKLIST</p><h2 className="panel-title">Requirements</h2><p className="panel-subtitle">Each item is based on the dashboard checklist response.</p></div>
+            <div>
+              <p className="eyebrow">ACTIONABLE CHECKLIST</p>
+              <h2 className="panel-title">Requirements</h2>
+              <p className="panel-subtitle">Jump straight to any missing step to raise your readiness score to 100%.</p>
+            </div>
             <ClipboardCheck size={18} color="var(--accent-light)" />
           </div>
-          <div className="list-stack spacer-top">
-            {requirements.map(([label, complete]) => (
+          <div className="grid-2 spacer-top">
+            {requirements.map(({ label, complete, href, action }) => (
               <div className="list-row" key={label}>
                 <div className="list-row-main">
-                  {complete === undefined ? <CircleHelp size={17} color="var(--faint)" /> : <CheckCircle2 size={17} color={complete ? "var(--mint)" : "var(--warning)"} />}
-                  <p className="list-row-title">{label}</p>
+                  {complete === undefined ? (
+                    <CircleHelp size={17} color="var(--faint)" />
+                  ) : (
+                    <CheckCircle2 size={17} color={complete ? "var(--mint)" : "var(--warning)"} />
+                  )}
+                  <div>
+                    <p className="list-row-title">{label}</p>
+                    <p className="list-row-detail">
+                      {loading ? "Checking…" : complete === undefined ? "Unknown" : complete ? "Verified" : "Action needed"}
+                    </p>
+                  </div>
                 </div>
-                <span className={`status-pill ${complete ? "status-success" : "status-neutral"}`}>
-                  {loading ? "Loading" : complete === undefined ? "Unknown" : complete ? "Complete" : "Needed"}
-                </span>
+                {complete ? (
+                  <span className="status-pill status-success">Complete</span>
+                ) : (
+                  <Link href={href} className="secondary-button button-small">
+                    {action} <ArrowRight size={12} />
+                  </Link>
+                )}
               </div>
             ))}
           </div>

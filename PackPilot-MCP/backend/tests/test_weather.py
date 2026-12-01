@@ -2,10 +2,23 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 
+from app.integrations.open_meteo_client import get_coordinates
 from app.services.weather_service import get_destination_weather
 
 
 class WeatherTests(unittest.TestCase):
+    def test_get_coordinates_falls_back_to_comma_parts(self):
+        empty_resp = unittest.mock.MagicMock()
+        empty_resp.json.return_value = {"results": []}
+        hit_resp = unittest.mock.MagicMock()
+        hit_resp.json.return_value = {
+            "results": [{"name": "Singapore", "country": "Singapore", "latitude": 1.29, "longitude": 103.85}]
+        }
+        with patch("app.integrations.open_meteo_client.requests.get", side_effect=[empty_resp, empty_resp, hit_resp]) as get_mock:
+            location = get_coordinates("Palau Ubin , Singapore")
+        self.assertEqual(location["name"], "Singapore")
+        self.assertEqual(get_mock.call_count, 3)
+
     def test_open_meteo_forecast_uses_destination_and_travel_date(self):
         location = {"name": "Goa", "country": "India", "latitude": 15.5, "longitude": 73.8}
         forecast = {"daily": {

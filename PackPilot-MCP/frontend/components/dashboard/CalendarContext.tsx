@@ -61,6 +61,9 @@ export default function CalendarContext({
 
   useEffect(() => {
     void loadCalendar();
+    const onFocus = () => { void loadCalendar(); };
+    window.addEventListener("focus", onFocus);
+    return () => { window.removeEventListener("focus", onFocus); };
   }, [loadCalendar, refreshKey]);
 
   const loadGmailBookings = useCallback(() => {
@@ -98,17 +101,25 @@ export default function CalendarContext({
         </div>
       </div>
       {!configured && <p className="source-reference">Configure Google OAuth to connect Calendar.</p>}
+      {configured && status !== null && status !== "connected" && (
+        <p className="muted spacer-top">
+          Google Calendar is not connected. Gmail bookings can appear here separately. Use Connect once with the Google account that contains your events.
+        </p>
+      )}
       {loading && <p className="muted spacer-top">Loading calendar events…</p>}
       {error && <p className="error-text spacer-top">{error}</p>}
-      {!loading && !error && events.length === 0 && !displayedBookings.flights.length && !displayedBookings.hotels.length && (
+      {!loading && !error && status === "connected" && events.length === 0 && !displayedBookings.flights.length && !displayedBookings.hotels.length && (
         <div className="empty-state">
           <div>
             <div className="empty-state-icon"><CalendarDays size={18} /></div>
-            <p>Not Available</p>
+            <p>No Google Calendar events scheduled in the next 90 days.</p>
           </div>
         </div>
       )}
-      {!loading && !error && events.length > 0 && (
+      {!loading && !error && status === "connected" && events.length === 0 && (displayedBookings.flights.length > 0 || displayedBookings.hotels.length > 0) && (
+        <p className="muted spacer-top">No Google Calendar events scheduled in the next 90 days.</p>
+      )}
+      {!loading && events.length > 0 && (
         <div className="list-stack spacer-top">
           {(compact ? events.slice(0, 3) : events).map((event, index) => (
             <div className="list-row" key={`${event.title ?? "event"}-${index}`}>
@@ -117,8 +128,8 @@ export default function CalendarContext({
                 <div>
                   <p className="list-row-title">{event.title || "Untitled calendar event"}</p>
                   <p className="list-row-detail">
-                    {event.start_time ? `${formatDate(event.start_time)}${formatTime(event.start_time)}` : "Time not provided"}
-                    {event.end_time ? ` – ${formatTime(event.end_time)}` : ""}
+                    {event.start_time ? `${formatDate(event.start_time)}${formatTime(event.start_time) ? `, ${formatTime(event.start_time)}` : ""}` : "Time not provided"}
+                    {event.end_time && formatTime(event.end_time) ? ` – ${formatTime(event.end_time)}` : ""}
                     {event.description ? ` · ${event.description}` : ""}
                   </p>
                 </div>
@@ -138,5 +149,5 @@ export default function CalendarContext({
 function formatTime(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return `, ${new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date)}`;
+  return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date);
 }

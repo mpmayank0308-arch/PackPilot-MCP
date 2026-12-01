@@ -70,10 +70,17 @@ class AuthenticationApiTests(unittest.TestCase):
         )
         weak_password = self.client.post("/auth/signup", json={
             **self.user_data,
-            "password": "weak",
+            "email": "short@example.com",
+            "password": "1234567",
         })
         self.assertEqual(weak_password.status_code, 422)
-        self.assertNotIn("weak", weak_password.text)
+        self.assertNotIn("1234567", weak_password.text)
+        eight_digit_signup = self.client.post("/auth/signup", json={
+            "full_name": "Simple User",
+            "email": "eightdigit@example.com",
+            "password": "12345678",
+        })
+        self.assertEqual(eight_digit_signup.status_code, 201)
         self.assertEqual(
             self.client.post("/auth/signup", json={
                 "full_name": "Demo User",

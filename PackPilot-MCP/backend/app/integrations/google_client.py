@@ -91,14 +91,35 @@ def is_configured() -> bool:
         return False
 
 
-def authorization_url(state: str) -> str:
-    client_config, redirect_uri = _client_config()
-    _cipher()
-    flow = Flow.from_client_config(client_config, scopes=CALENDAR_SCOPES, state=state)
+def _calendar_redirect_uri() -> str:
+    return _client_config()[1]
+
+
+def _gmail_redirect_uri() -> str:
+    return os.getenv(
+        "GOOGLE_GMAIL_REDIRECT_URI",
+        "http://localhost:8000/gmail/oauth/callback",
+    ).strip()
+
+
+def _oauth_flow(scopes: list[str], state: str, redirect_uri: str) -> Flow:
+    """Build a stateless Google OAuth Flow without ephemeral PKCE state."""
+    client_config, _ = _client_config()
+    flow = Flow.from_client_config(
+        client_config,
+        scopes=scopes,
+        state=state,
+        autogenerate_code_verifier=False,
+    )
     flow.redirect_uri = redirect_uri
+    return flow
+
+
+def authorization_url(state: str) -> str:
+    _cipher()
+    flow = _oauth_flow(CALENDAR_SCOPES, state, _calendar_redirect_uri())
     url, _ = flow.authorization_url(
         access_type="offline",
-        include_granted_scopes="true",
         prompt="consent",
     )
     return url
@@ -124,13 +145,11 @@ def _save_credentials(user_id: int, credentials: Credentials) -> None:
 
 
 def exchange_code(user_id: int, code: str, state: str) -> None:
-    client_config, redirect_uri = _client_config()
     _cipher()
-    flow = Flow.from_client_config(client_config, scopes=CALENDAR_SCOPES, state=state)
-    flow.redirect_uri = redirect_uri
+    flow = _oauth_flow(CALENDAR_SCOPES, state, _calendar_redirect_uri())
     try:
         flow.fetch_token(code=code)
-    except (GoogleAuthError, OAuth2Error, RequestException, httplib2.HttpLib2Error) as error:
+    except (GoogleAuthError, OAuth2Error, RequestException, httplib2.HttpLib2Error, Warning) as error:
         raise GoogleCalendarOAuthError(
             "Google did not complete the Calendar authorization."
         ) from error
@@ -179,32 +198,41 @@ def _calendar_api(user_id: int):
 def list_events(user_id: int) -> list[dict]:
     api = _calendar_api(user_id)
     now = datetime.now(timezone.utc)
+    time_min = now.isoformat()
+    time_max = (now + timedelta(days=90)).isoformat()
+    events = []
+    page_token: Optional[str] = None
     try:
-        response = api.events().list(
-            calendarId="primary",
-            timeMin=now.isoformat(),
-            timeMax=(now + timedelta(days=90)).isoformat(),
-            maxResults=100,
-            singleEvents=True,
-            orderBy="startTime",
-        ).execute()
+        while True:
+            params = {
+                "calendarId": "primary",
+                "timeMin": time_min,
+                "timeMax": time_max,
+                "maxResults": 250,
+                "singleEvents": True,
+                "orderBy": "startTime",
+            }
+            if page_token:
+                params["pageToken"] = page_token
+            response = api.events().list(**params).execute()
+            for event in response.get("items", []):
+                start = event.get("start", {})
+                end = event.get("end", {})
+                events.append(
+                    {
+                        "id": event.get("id"),
+                        "title": event.get("summary", ""),
+                        "description": event.get("description", ""),
+                        "location": event.get("location"),
+                        "start_time": start.get("dateTime") or start.get("date"),
+                        "end_time": end.get("dateTime") or end.get("date"),
+                    }
+                )
+            page_token = response.get("nextPageToken")
+            if not page_token:
+                break
     except (GoogleAuthError, HttpError, RequestException, httplib2.HttpLib2Error) as error:
         raise GoogleCalendarApiError("Could not retrieve Google Calendar events.") from error
-
-    events = []
-    for event in response.get("items", []):
-        start = event.get("start", {})
-        end = event.get("end", {})
-        events.append(
-            {
-                "id": event.get("id"),
-                "title": event.get("summary", ""),
-                "description": event.get("description", ""),
-                "location": event.get("location"),
-                "start_time": start.get("dateTime") or start.get("date"),
-                "end_time": end.get("dateTime") or end.get("date"),
-            }
-        )
     return events
 
 
@@ -237,20 +265,16 @@ def create_event(user_id: int, approval: dict) -> dict:
 
 
 def gmail_authorization_url(state: str) -> str:
-    client_config, redirect_uri = _client_config()
-    flow = Flow.from_client_config(client_config, scopes=GMAIL_SCOPES, state=state, autogenerate_code_verifier=False)
-    flow.redirect_uri = os.getenv("GOOGLE_GMAIL_REDIRECT_URI", "http://localhost:8000/gmail/oauth/callback").strip()
+    flow = _oauth_flow(GMAIL_SCOPES, state, _gmail_redirect_uri())
     url, _ = flow.authorization_url(access_type="offline", prompt="consent")
     return url
 
 
 def exchange_gmail_code(user_id: int, code: str, state: str) -> None:
-    client_config, redirect_uri = _client_config()
-    flow = Flow.from_client_config(client_config, scopes=GMAIL_SCOPES, state=state, autogenerate_code_verifier=False)
-    flow.redirect_uri = os.getenv("GOOGLE_GMAIL_REDIRECT_URI", "http://localhost:8000/gmail/oauth/callback").strip()
+    flow = _oauth_flow(GMAIL_SCOPES, state, _gmail_redirect_uri())
     try:
         flow.fetch_token(code=code)
-    except (GoogleAuthError, OAuth2Error, RequestException, httplib2.HttpLib2Error) as error:
+    except (GoogleAuthError, OAuth2Error, RequestException, httplib2.HttpLib2Error, Warning) as error:
         raise GoogleCalendarOAuthError("Google did not complete Gmail authorization.") from error
     credentials = flow.credentials
     if not credentials.refresh_token:
