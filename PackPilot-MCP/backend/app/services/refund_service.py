@@ -491,6 +491,156 @@ def _evaluate_eligibility(
     }
 
 
+_FRAMEWORK_CLAUSE_GUIDES: dict[str, dict[str, str]] = {
+    "India DGCA CAR": {
+        "cancelled": (
+            "India DGCA CAR (Section 3, Series M, Part IV, Paras 3.3, 3.7 & 3.8): "
+            "right to a full refund to the original payment method (within 7 days for card payments, without cancellation fees) "
+            "or alternate flight, free meals/refreshments while waiting, and statutory compensation where applicable."
+        ),
+        "major_delay": (
+            "India DGCA CAR (Section 3, Series M, Part IV, Paras 3.4, 3.7 & 3.8): "
+            "right to free meals/refreshments (at 2h+ for short flights / 3h-4h+), hotel accommodation for overnight delays, "
+            "and full involuntary refund or alternate flight for qualifying extended delays (6h+ domestic / 24h+ block time)."
+        ),
+        "minor_delay": (
+            "India DGCA CAR (Section 3, Series M, Part IV, Paras 3.4 & 3.8): "
+            "right to meals and refreshments (at 2h+ for block time <= 2.5h, or 3h+ for 2.5h-5h) and right to escalate to "
+            "full involuntary refund without penalty under Paras 3.4.2 & 3.7 if the delay crosses threshold or becomes a cancellation."
+        ),
+        "default": (
+            "India DGCA CAR (Section 3, Series M, Part IV, Paras 3.3, 3.4, 3.7 & 3.8): "
+            "protects passenger right to care, penalty-free involuntary refund, and statutory compensation upon disruption."
+        ),
+    },
+    "EU261 / UK261": {
+        "cancelled": (
+            "EU261 / UK261 (Regulation (EC) No 261/2004 & UK261, Articles 5, 7, 8, 9, 14 & 15): "
+            "right to reimbursement within 7 days or re-routing (Art. 8), meals/hotel care (Art. 9), written rights notice (Art. 14), "
+            "and fixed statutory compensation of EUR 250-600 / GBP 220-520 (Art. 7) unless extraordinary circumstances apply."
+        ),
+        "major_delay": (
+            "EU261 / UK261 (Regulation (EC) No 261/2004 & UK261, Articles 6, 7, 8, 9, 14 & 15): "
+            "right to care including meals, refreshments, communications, and overnight hotel (Art. 9); fixed statutory compensation "
+            "of EUR 250-600 / GBP 220-520 for 3h+ arrival delay (Art. 7); and full reimbursement within 7 days at 5h+ delay (Art. 8(1)(a))."
+        ),
+        "minor_delay": (
+            "EU261 / UK261 (Regulation (EC) No 261/2004 & UK261, Articles 6, 7, 8, 9, 14 & 15): "
+            "right to care (meals, refreshments, and two communications under Art. 6 & Art. 9 starting at 2h+ depending on route distance), "
+            "written notice of passenger rights (Art. 14), statutory compensation under Art. 7 if arrival delay reaches 3h+, "
+            "and full reimbursement under Art. 8 if departure delay reaches 5h+."
+        ),
+        "default": (
+            "EU261 / UK261 (Articles 5-9, 14 & 15): "
+            "protects passenger rights to care, reimbursement, and statutory compensation, which cannot be waived by airline terms (Art. 15)."
+        ),
+    },
+    "US DOT Automatic Refund Rule": {
+        "cancelled": (
+            "US DOT Automatic Refund Rule (14 CFR Part 260, §§ 260.4-260.5 & 49 U.S.C. § 41712): "
+            "right to an automatic, prompt refund to the original payment method (7 business days for credit cards; 20 calendar days otherwise) "
+            "without forcing travel vouchers."
+        ),
+        "major_delay": (
+            "US DOT Automatic Refund Rule (14 CFR Part 260, §§ 260.4-260.5 & 49 U.S.C. § 41712): "
+            "right to an automatic prompt refund to the original payment method for significantly delayed flights "
+            "(>= 3h domestic / >= 6h international) when choosing not to travel."
+        ),
+        "minor_delay": (
+            "US DOT Automatic Refund Rule (14 CFR Part 260 & 49 U.S.C. § 41712): "
+            "prohibits unfair or deceptive withholding of original-payment refunds or forcing vouchers if the delay reaches "
+            "significant thresholds (>= 3h domestic / >= 6h international) or the flight is cancelled."
+        ),
+        "default": (
+            "US DOT Automatic Refund Rule (14 CFR Part 260 & 49 U.S.C. § 41712): "
+            "requires prompt original-payment refunds for cancelled or significantly delayed flights."
+        ),
+    },
+    "Airline Conditions of Carriage": {
+        "cancelled": (
+            "Airline Conditions of Carriage & Montreal Convention (1999) Article 19: "
+            "obligates the carrier to provide rebooking or an involuntary refund and remedies for delay/non-performance damages."
+        ),
+        "major_delay": (
+            "Airline Conditions of Carriage & Montreal Convention (1999) Article 19: "
+            "establishes carrier liability for delay damages and contractual care/rebooking obligations unless all reasonable measures were taken."
+        ),
+        "minor_delay": (
+            "Airline Conditions of Carriage & Montreal Convention (1999) Article 19: "
+            "obligates the carrier to provide schedule care and remedies for delay damages if the disruption worsens."
+        ),
+        "default": (
+            "Airline Conditions of Carriage & Montreal Convention (1999) Article 19: "
+            "governs carrier obligations for schedule disruptions, involuntary refunds, and delay liability."
+        ),
+    },
+}
+
+_FRAMEWORK_VIOLATION_CITATIONS: dict[str, str] = {
+    "India DGCA CAR": "India DGCA CAR Section 3, Series M, Part IV (Paras 3.3, 3.4, 3.7 & 3.8)",
+    "EU261 / UK261": "EU261 / UK261 (Articles 5, 6, 7, 8, 9, 14 & the Art. 15 non-waiver clause)",
+    "US DOT Automatic Refund Rule": "14 CFR Part 260 (§§ 260.4-260.5) & 49 U.S.C. § 41712",
+    "Airline Conditions of Carriage": "Montreal Convention Article 19 & Airline Conditions of Carriage",
+}
+
+
+def describe_rights_and_clauses(
+    *,
+    frameworks: list[str],
+    status: str,
+    delay_minutes: int,
+) -> dict:
+    norm_status = (status or "").strip().lower()
+    if norm_status in {"cancelled", "canceled"}:
+        bucket = "cancelled"
+    elif delay_minutes >= 180 or (norm_status == "delayed" and delay_minutes == 0):
+        bucket = "major_delay"
+    elif norm_status == "delayed" or delay_minutes >= 60:
+        bucket = "minor_delay"
+    else:
+        bucket = "default"
+
+    active_frameworks = frameworks or ["Airline Conditions of Carriage"]
+    clauses = [
+        _FRAMEWORK_CLAUSE_GUIDES.get(fw, _FRAMEWORK_CLAUSE_GUIDES["Airline Conditions of Carriage"])[bucket]
+        for fw in active_frameworks
+    ]
+    citations = [
+        _FRAMEWORK_VIOLATION_CITATIONS.get(fw, fw)
+        for fw in active_frameworks
+    ]
+    citations_text = "; ".join(citations)
+
+    if bucket in {"cancelled", "major_delay"}:
+        violation_notice = (
+            f"Denying necessary involuntary refund, care (meals/refreshments/hotel), or statutory disruption compensation—"
+            f"or forcing travel vouchers without explicit passenger consent—violates your statutory rights to reimbursement, "
+            f"care, written notice, and compensation under {citations_text}."
+        )
+    elif bucket == "minor_delay":
+        violation_notice = (
+            f"Denying required delay care (meals, refreshments, and communications where distance/time thresholds apply), "
+            f"withholding written notice of passenger rights, forcing vouchers without consent, or refusing involuntary refund "
+            f"and statutory compensation if the delay worsens to qualifying thresholds (>= 3h/5h/6h or cancellation) "
+            f"violates {citations_text}."
+        )
+    else:
+        violation_notice = (
+            f"If the flight is subsequently delayed or cancelled and necessary care, involuntary refund, or statutory "
+            f"compensation is denied (or vouchers are forced without consent), it violates {citations_text}."
+        )
+
+    spoken_summary = (
+        f"Applicable rights and clauses: {' '.join(clauses)} "
+        f"Rights violated if denied: {violation_notice}"
+    )
+    return {
+        "clauses": clauses,
+        "violation_notice": violation_notice,
+        "spoken_summary": spoken_summary,
+    }
+
+
 def build_claim_kit(
     *,
     guide: dict,
@@ -515,11 +665,17 @@ def build_claim_kit(
         if delay_minutes > 0
         else f"flight disruption ({status})"
     )
+    rights_info = describe_rights_and_clauses(
+        frameworks=frameworks,
+        status=status,
+        delay_minutes=delay_minutes,
+    )
+    clauses_block = "\n".join(f"  * {clause}" for clause in rights_info["clauses"])
 
     subject = f"Refund / Compensation Request - {guide['airline_name']} {flight_number} (PNR: {pnr})"
     body = (
         f"Dear {guide['airline_name']} Customer Support,\n\n"
-        f"I am requesting a full involuntary refund / applicable disruption compensation for my booking below:\n\n"
+        f"I am requesting a full involuntary refund / applicable disruption care and compensation for my booking below:\n\n"
         f"- Passenger Name: {passenger_name}\n"
         f"- Registered Email: {passenger_email}\n"
         f"- Airline & Flight: {guide['airline_name']} {flight_number}\n"
@@ -527,8 +683,12 @@ def build_claim_kit(
         f"- Route: {route}\n"
         f"- Departure Date: {date_label}\n"
         f"- Disruption: {disruption_desc}\n"
-        f"- Applicable Framework: {', '.join(frameworks)}\n\n"
-        f"Please process the refund to my original payment method and share the refund acknowledgement / reference ID.\n\n"
+        f"- Applicable Framework: {', '.join(frameworks)}\n"
+        f"- Applicable Rights & Clauses:\n{clauses_block}\n"
+        f"- Passenger Rights Violated if Necessary Compensation / Refund / Care Is Denied: "
+        f"{rights_info['violation_notice']}\n\n"
+        f"Please provide all applicable care and process any eligible refund/compensation to my original payment method, "
+        f"and share the acknowledgement / reference ID.\n\n"
         f"Thank you,\n{passenger_name}"
     )
 

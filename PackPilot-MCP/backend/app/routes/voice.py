@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.integrations import elevenlabs_client
 from app.routes.auth import get_current_user
+from app.services import refund_service
 from app.services.voice_service import create_voice_briefing
 
 router = APIRouter(prefix="/voice", tags=["Voice"])
@@ -166,12 +167,18 @@ def refund_voice_summary(
     delay_part = f"with a {data.delay_minutes} minute delay" if data.delay_minutes > 0 else ""
     frameworks = ", ".join(data.frameworks) if data.frameworks else "standard airline conditions"
     first_step = data.process_steps[0] if data.process_steps else "Open the airline's refund portal."
+    rights_info = refund_service.describe_rights_and_clauses(
+        frameworks=data.frameworks,
+        status=data.status,
+        delay_minutes=data.delay_minutes,
+    )
 
     script = (
         f"Refund claim report for {data.airline} flight {data.flight_number} {route} {date_part} {pnr}. "
         f"Current status is {data.status} {delay_part}. "
         f"{data.headline or ('Refund eligible.' if data.eligible else 'Advisory only.')} "
         f"Applicable rights: {frameworks}. "
+        f"{rights_info['spoken_summary']} "
         f"Recommended first step: {first_step} "
         f"You currently have {data.tracked_claims_count} tracked refund claim"
         f"{'' if data.tracked_claims_count == 1 else 's'}."

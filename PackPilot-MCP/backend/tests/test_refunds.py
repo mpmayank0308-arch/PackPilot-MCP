@@ -71,6 +71,31 @@ class RefundServiceAndApiTests(unittest.TestCase):
         self.assertIn("India DGCA CAR", result["eligibility"]["frameworks"])
         self.assertIn("XYZ789", result["claim_kit"]["subject"])
         self.assertIn("Asha Rao", result["claim_kit"]["body"])
+        self.assertIn("Applicable Rights & Clauses:", result["claim_kit"]["body"])
+        self.assertIn("Passenger Rights Violated if Necessary Compensation / Refund / Care Is Denied:", result["claim_kit"]["body"])
+        self.assertIn("Section 3, Series M, Part IV", result["claim_kit"]["body"])
+        self.assertIn("Regulation (EC) No 261/2004", result["claim_kit"]["body"])
+
+    def test_minor_delay_claim_kit_includes_rights_clauses_and_violations(self):
+        result = refund_service.assess_flight_refund(
+            user={"id": 1, "full_name": "Virat Kohli", "email": "virat@gmail.com"},
+            airline="Air France",
+            flight_number="JK-6420",
+            departure_date="2026-12-03",
+            origin="Bengaluru",
+            destination="Palau Ubin , Singapore",
+            booking_reference="ALPHA83",
+            current_status="delayed",
+            delay_minutes=120,
+            include_gmail_matches=False,
+        )
+        body = result["claim_kit"]["body"]
+        self.assertIn("India DGCA CAR, EU261 / UK261", body)
+        self.assertIn("Applicable Rights & Clauses:", body)
+        self.assertIn("Paras 3.4 & 3.8", body)
+        self.assertIn("Articles 6, 7, 8, 9, 14 & 15", body)
+        self.assertIn("Passenger Rights Violated if Necessary Compensation / Refund / Care Is Denied:", body)
+        self.assertIn("Art. 15 non-waiver clause", body)
 
     def test_gmail_refund_confirmation_scanner(self):
         mock_messages = [

@@ -89,7 +89,38 @@ class VoiceElevenLabsTests(unittest.TestCase):
         r_body = refund.json()
         self.assertIn("Akasa Air", r_body["script"])
         self.assertIn("India DGCA CAR", r_body["script"])
+        self.assertIn("Applicable rights and clauses:", r_body["script"])
+        self.assertIn("Rights violated if denied:", r_body["script"])
+        self.assertIn("Section 3, Series M, Part IV", r_body["script"])
         self.assertIn("1 tracked refund claim", r_body["script"])
+
+        minor_delay = self.client.post(
+            "/voice/refund-summary",
+            json={
+                "airline": "Air France",
+                "flight_number": "JK-6420",
+                "booking_reference": "ALPHA83",
+                "origin": "Bengaluru",
+                "destination": "Palau Ubin , Singapore",
+                "departure_date": "2026-12-03",
+                "status": "delayed",
+                "delay_minutes": 120,
+                "eligible": False,
+                "headline": "Minor delay (120m) — monitor before cancelling",
+                "frameworks": ["India DGCA CAR", "EU261 / UK261"],
+                "process_steps": [
+                    "Open Air France My Bookings to request an involuntary refund for cancelled/delayed segments."
+                ],
+                "tracked_claims_count": 0,
+            },
+        )
+        self.assertEqual(minor_delay.status_code, 200)
+        m_script = minor_delay.json()["script"]
+        self.assertIn("Applicable rights and clauses:", m_script)
+        self.assertIn("Rights violated if denied:", m_script)
+        self.assertIn("Paras 3.4 & 3.8", m_script)
+        self.assertIn("Articles 6, 7, 8, 9, 14 & 15", m_script)
+        self.assertIn("Art. 15 non-waiver clause", m_script)
 
     def test_elevenlabs_synthesis_returns_base64_audio_when_configured(self):
         self._signup_and_login()
